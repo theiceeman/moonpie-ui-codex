@@ -1,0 +1,30 @@
+.fadedEdge[data-side="left"] {
+  border-right: 1px solid transparent;
+}
+
+.fadedEdge[data-side="right"] {
+  border-left: 1px solid transparent;
+}
+
+.fadedEdge::after {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: linear-gradient(
+    to bottom,
+    var(--sidebar-border) 0%,
+    var(--sidebar-border) 45%,
+    transparent 100%
+  );
+  pointer-events: none;
+  content: "";
+}
+
+.fadedEdge[data-side="left"]::after {
+  right: -1px;
+}
+
+.fadedEdge[data-side="right"]::after {
+  left: -1px;
+}

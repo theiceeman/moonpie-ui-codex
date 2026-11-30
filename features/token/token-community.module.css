@@ -1,0 +1,573 @@
+.card {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel, 24px);
+  background: var(--card);
+  overflow: hidden;
+}
+.tabs {
+  max-width: 100%;
+  gap: 8px;
+  padding: 16px;
+  border-bottom: 1px solid var(--border);
+  flex-wrap: nowrap;
+  justify-content: flex-start;
+  overflow-x: auto;
+}
+.tab {
+  position: relative;
+  flex: 0 0 128px;
+  min-width: 0;
+  padding-inline: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  min-height: 44px;
+}
+.unreadBadge {
+  position: absolute;
+  top: -9px;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 19px;
+  height: 19px;
+  padding: 0 5px;
+  border: 2px solid var(--card);
+  border-radius: 999px;
+  background: var(--destructive-solid);
+  color: var(--destructive-foreground);
+  font-family: var(--font-sans), sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.aboutTab {
+  flex: 0 0 auto;
+  min-width: 128px;
+  padding-inline: 20px;
+  white-space: nowrap;
+}
+.tableFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  padding: 14px 20px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.pagination {
+  display: inline-flex;
+  gap: 6px;
+}
+.transaction {
+  display: inline-flex;
+  gap: 5px;
+  align-items: center;
+  color: var(--muted-foreground);
+  border-radius: 4px;
+}
+.transaction svg {
+  width: 14px;
+  height: 14px;
+}
+.transaction:hover {
+  color: var(--primary);
+}
+.transaction:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.panel {
+  min-width: 0;
+}
+.body {
+  padding: 22px;
+}
+.description {
+  margin: 0;
+  color: var(--card-foreground);
+  font-size: 14px;
+  line-height: 1.75;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sectionTitle {
+  margin: 24px 0 12px;
+  color: var(--card-foreground);
+  font-size: 15px;
+  font-weight: 600;
+}
+.details {
+  margin: 20px 0 0;
+  display: grid;
+  gap: 0;
+}
+.detailRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.detailRow dt {
+  color: var(--muted-foreground);
+}
+.detailRow dd {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-weight: 500;
+  text-align: right;
+  min-width: 0;
+}
+.links {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.resource {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 7px 12px;
+  font-size: 13px;
+  color: var(--card-foreground);
+  text-decoration: none;
+}
+.resource:hover {
+  color: var(--primary);
+  background: var(--control-hover-bg);
+}
+.resource:focus-visible,
+.iconButton:focus-visible,
+.author:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+.resource svg {
+  width: 16px;
+  height: 16px;
+}
+.empty {
+  padding: 32px 22px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.65;
+  text-align: center;
+}
+.empty strong {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--card-foreground);
+  font-weight: 600;
+}
+.tableViewport {
+  position: relative;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.tableToolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 20px;
+}
+.resultCount {
+  margin-right: auto;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.walletSearch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 280px;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding-inline: 12px 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+}
+.walletSearch > svg {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  color: var(--muted-foreground);
+}
+.walletSearch .walletSearchInput {
+  min-height: 42px;
+  padding: 8px 0;
+  font-size: 13px;
+}
+.identity button.author {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+.identity button.author:hover {
+  color: var(--control-hover-color);
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.table th {
+  padding: 14px 20px;
+  color: var(--muted-foreground);
+  background: color-mix(in srgb, var(--muted) 32%, var(--card));
+  text-align: left;
+  font-weight: 500;
+  font-size: 12px;
+}
+.table td {
+  padding: 15px 20px;
+  border-top: 1px solid var(--border);
+  color: var(--card-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.table tr:last-child td {
+  border-bottom: 0;
+}
+.table .right {
+  text-align: right;
+}
+.identity {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.identity[data-holder-kind="curve"] .author,
+.identity[data-holder-kind="pool"] .author {
+  color: var(--success-text);
+}
+.identity[data-holder-kind="dev"] .author {
+  color: var(--primary);
+}
+.avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  flex: none;
+}
+.author {
+  max-width: 160px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--card-foreground);
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 4px;
+}
+.role {
+  display: block;
+  margin-top: 3px;
+  font-size: 11px;
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.addressActions {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.iconButton:hover {
+  background: var(--control-hover-bg);
+  color: var(--control-hover-color);
+}
+.iconButton svg {
+  width: 16px;
+  height: 16px;
+}
+.percentage {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.bar {
+  width: 70px;
+  height: 5px;
+  background: var(--muted);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.bar span {
+  display: block;
+  height: 100%;
+  background: var(--primary);
+  border-radius: inherit;
+}
+.footnote {
+  margin: 0;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.comments {
+  max-height: min(480px, 70dvh);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-gutter: stable;
+  padding: 0 22px;
+}
+.comments:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+.comment {
+  display: flex;
+  gap: 12px;
+  padding: 22px 0;
+  border-bottom: 1px solid var(--border);
+}
+.comment:last-child {
+  border-bottom: 0;
+}
+.commentContent {
+  min-width: 0;
+  flex: 1;
+}
+.commentMeta {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  flex-wrap: wrap;
+}
+.age {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.message {
+  margin: 8px 0 12px;
+  color: var(--card-foreground);
+  font-size: 14px;
+  line-height: 1.65;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.commentActions {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+.textButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  cursor: pointer;
+}
+.textButton svg {
+  width: 16px;
+  height: 16px;
+}
+.textButton:hover,
+.textButton[aria-pressed="true"] {
+  color: var(--primary);
+}
+.textButton:disabled {
+  cursor: default;
+  opacity: 0.55;
+}
+.replies {
+  margin: 14px 0 0;
+  border-left: 1px solid var(--border);
+  padding-left: 16px;
+}
+.replies .comment {
+  padding: 14px 0 0;
+}
+.replies .avatar {
+  width: 25px;
+  height: 25px;
+}
+.composer {
+  margin: 0 22px 22px;
+  padding-top: 22px;
+  border-top: 1px solid var(--border);
+}
+.composerLabel {
+  display: block;
+  margin-bottom: 10px;
+  color: var(--card-foreground);
+  font-size: 14px;
+  font-weight: 600;
+}
+.composer textarea {
+  resize: vertical;
+  min-height: 100px;
+  border-radius: 16px;
+  padding: 12px 14px;
+}
+.composerFooter {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: center;
+  margin-top: 12px;
+}
+.counter {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.gate {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px;
+  background: var(--muted);
+  border-radius: 16px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.6;
+  margin-top: 16px;
+}
+.gate p {
+  margin: 0;
+}
+.gate button {
+  flex-shrink: 0;
+}
+.replyTarget {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.error {
+  color: var(--destructive);
+  font-size: 13px;
+  margin: 10px 0 0;
+}
+.table .buy {
+  color: var(--success-text);
+}
+.table .sell {
+  color: var(--loss-text);
+}
+@media (max-width: 767px) {
+  .tableToolbar {
+    padding-inline: 16px;
+  }
+  .walletSearch {
+    width: 100%;
+    order: 1;
+  }
+  .walletSearch .walletSearchInput {
+    font-size: 16px;
+  }
+  .pagination button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .tabs {
+    padding: 10px 8px;
+    gap: 6px;
+  }
+  .tab {
+    flex-basis: 104px;
+    padding-inline: 12px;
+    font-size: 14px;
+  }
+  .aboutTab {
+    flex-basis: auto;
+    min-width: 104px;
+    padding-inline: 20px;
+  }
+  .body {
+    padding: 18px;
+  }
+  .description,
+  .message {
+    font-size: var(--mobile-text-body, 15px);
+  }
+  .table {
+    font-size: 14px;
+  }
+  .table th {
+    font-size: 13px;
+  }
+  .table th,
+  .table td {
+    padding-inline: 16px;
+  }
+  .comments {
+    max-height: min(420px, 70dvh);
+    padding-inline: 16px;
+  }
+  .comment {
+    gap: 9px;
+  }
+  .author {
+    font-size: 14px;
+    max-width: 125px;
+  }
+  .composer {
+    margin-inline: 16px;
+  }
+  .textButton,
+  .iconButton {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .gate {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .gate button {
+    width: 100%;
+  }
+  .detailRow {
+    font-size: 14px;
+  }
+  .detailRow dd {
+    overflow-wrap: anywhere;
+  }
+  .resource {
+    min-height: 44px;
+    font-size: 14px;
+  }
+}

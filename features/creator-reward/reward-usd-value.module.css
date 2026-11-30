@@ -1,0 +1,39 @@
+.value {
+  display: flex;
+  min-height: 24px;
+  align-items: center;
+  gap: 4px;
+  margin: 3px 0 0;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.centered {
+  justify-content: center;
+}
+.info {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--muted-foreground);
+}
+.info:hover {
+  background: var(--accent);
+  color: var(--foreground);
+}
+.info:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.tooltip {
+  max-width: min(300px, calc(100vw - 24px));
+  overflow-wrap: anywhere;
+}
+.tooltip p + p {
+  margin-top: 8px;
+}

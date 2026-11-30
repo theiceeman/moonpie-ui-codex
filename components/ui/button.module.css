@@ -1,0 +1,15 @@
+/* Tailwind's inline size utilities do not inherit the shell's size variables.
+   Apply the approved main control role to standard buttons, including portals. */
+[class~="launchpad-shell"] .standard,
+[data-launchpad-dialog] .standard {
+  font-size: 13px;
+  line-height: 1.25;
+}
+
+@media (width < 48rem) {
+  [class~="launchpad-shell"] .control,
+  [data-launchpad-ui] .control {
+    font-size: var(--mobile-text-control);
+    line-height: 1.25;
+  }
+}

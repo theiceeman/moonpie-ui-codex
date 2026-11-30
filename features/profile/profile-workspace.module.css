@@ -1,0 +1,979 @@
+.workspace {
+  width: 100%;
+  max-width: 1160px;
+  min-width: 0;
+  margin-inline: auto;
+  padding: 32px 24px 56px;
+}
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: var(--layout-card-gap);
+  margin-bottom: var(--layout-card-gap);
+}
+.publicOverview {
+  grid-template-columns: minmax(0, 1fr);
+}
+.identityCard,
+.balanceCard,
+.collection {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+}
+.identityCard {
+  display: flex;
+  flex-direction: column;
+  padding: 24px;
+}
+.identityTop {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.avatar {
+  width: 80px;
+  height: 80px;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--muted);
+  object-fit: cover;
+}
+.identityText {
+  min-width: 0;
+}
+.eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.profileScope {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--card-foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+.accountContext {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  margin-top: 16px;
+}
+.walletProvider {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.walletMark {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  border-radius: 7px;
+  background: white;
+}
+.walletMark img {
+  object-fit: contain;
+}
+.addressRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 4px;
+}
+.explorerLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  color: var(--muted-foreground);
+  border-radius: 50%;
+}
+.explorerLink:hover {
+  color: var(--primary);
+  background: var(--control-hover-bg);
+}
+.name {
+  color: var(--card-foreground);
+  font-family: var(--font-heading);
+  font-size: 24px;
+  font-weight: 500;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+.address {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  transition: color 160ms;
+  cursor: pointer;
+}
+.address:hover {
+  color: var(--card-foreground);
+}
+.address:focus-visible,
+.explorerLink:focus-visible,
+.statLink:focus-visible,
+.statHelp:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.launch {
+  margin-left: auto;
+  gap: 6px;
+}
+.identityFooter {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 16px;
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.identityFooter > p {
+  max-width: 180px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.stats {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  width: 100%;
+  gap: 12px;
+}
+.stats > div {
+  position: relative;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 6px;
+  align-items: center;
+  text-align: center;
+}
+.statDivider {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -6.5px;
+}
+.stats dt {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.stats dd {
+  width: 100%;
+  color: var(--card-foreground);
+  font-size: clamp(16px, 1.45vw, 20px);
+  line-height: 1.1;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.statHelp {
+  font: inherit;
+  cursor: default;
+}
+.statLink {
+  display: grid;
+  grid-template-areas: "value";
+  align-items: center;
+  width: 100%;
+}
+.statLink::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 8px;
+}
+.statValue,
+.statArrow {
+  grid-area: value;
+}
+.statValue {
+  justify-self: center;
+}
+.statArrow {
+  display: inline-flex;
+  justify-self: end;
+  margin-inline-end: 3px;
+  color: var(--muted-foreground);
+  transition:
+    color 180ms ease,
+    transform 180ms ease;
+}
+.statLink:hover .statArrow,
+.statLink:focus-visible .statArrow {
+  color: var(--primary);
+  transform: translate(3px, -2px);
+}
+.statLink:focus-visible {
+  outline: none;
+}
+.statLink:focus-visible::after {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+}
+.statLink[data-motion-disabled] .statArrow {
+  transition: none;
+}
+.statLink[data-motion-disabled]:hover .statArrow,
+.statLink[data-motion-disabled]:focus-visible .statArrow {
+  transform: none;
+}
+.balanceCard {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  padding: 24px;
+}
+.balanceWithChart {
+  justify-content: flex-start;
+  padding-bottom: 68px;
+}
+.balanceChart {
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  width: 100%;
+  height: 64px;
+  color: var(--muted-foreground);
+  pointer-events: none;
+}
+.balanceChart > div {
+  width: 100%;
+}
+.balanceHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.balanceControls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.periodSelect {
+  min-width: 68px;
+  width: auto;
+  min-height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 5px 9px;
+  background: var(--muted);
+  color: var(--card-foreground);
+  font-size: 12px;
+}
+.info {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted-foreground);
+  cursor: default;
+}
+.balance {
+  display: block;
+  margin-top: 12px;
+  color: var(--card-foreground);
+  font-size: 32px;
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.035em;
+  font-variant-numeric: tabular-nums;
+}
+.balanceScope {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 14px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.balanceUnavailable {
+  margin-top: 10px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.collection {
+  padding: 24px;
+}
+.collectionHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.collectionTitle {
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--card-foreground);
+}
+.chainLabel {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.tabList {
+  display: flex;
+  max-width: 100%;
+  gap: 8px;
+  margin-bottom: 24px;
+  overflow-x: auto;
+  padding: 3px;
+  scrollbar-width: none;
+}
+.tabList::-webkit-scrollbar {
+  display: none;
+}
+.tab {
+  gap: 7px;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+.count {
+  min-width: 16px;
+  font-size: 11px;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+.collection [data-slot="tabs-content"] {
+  min-height: 220px;
+}
+.empty {
+  display: flex;
+  min-height: 240px;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  padding: 32px 20px;
+  text-align: center;
+}
+.emptyIcon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 16px;
+  border-radius: 50%;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.empty h3 {
+  color: var(--card-foreground);
+  font-size: 16px;
+  font-weight: 500;
+}
+.empty p {
+  max-width: 340px;
+  margin-top: 8px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.empty a,
+.empty button {
+  margin-top: 20px;
+}
+.holdings {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.holdings caption {
+  padding-bottom: 20px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  text-align: left;
+}
+.holdings th {
+  padding: 0 12px 14px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  text-align: right;
+  font-weight: 400;
+}
+.holdings th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.holdings td {
+  padding: 18px 12px;
+  border-top: 1px solid var(--border);
+  text-align: right;
+  color: var(--card-foreground);
+  font-variant-numeric: tabular-nums;
+}
+.holdings td:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+.holdings td:last-child,
+.holdings th:last-child {
+  padding-right: 0;
+}
+.token {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  text-decoration: none;
+}
+.token:hover .tokenName {
+  color: var(--primary);
+}
+.tokenArt {
+  position: relative;
+  flex-shrink: 0;
+}
+.tokenImage {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  object-fit: cover;
+}
+.tokenChain {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+}
+.tokenIdentity {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+.tokenName {
+  color: var(--card-foreground);
+  font-size: 13px;
+  font-weight: 500;
+  transition: color 160ms;
+}
+.tokenSymbol {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.quantity {
+  display: block;
+}
+.quantitySymbol {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+@media (max-width: 1000px) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr) 280px;
+  }
+  .publicOverview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .identityTop {
+    flex-wrap: wrap;
+  }
+  .launch {
+    margin-left: 96px;
+  }
+  .identityFooter {
+    align-items: start;
+    flex-direction: column;
+  }
+}
+@media (max-width: 767px) {
+  .workspace {
+    padding: 24px 16px 100px;
+  }
+  .overview {
+    grid-template-columns: 1fr;
+  }
+  .identityCard,
+  .balanceCard,
+  .collection {
+    padding: 20px;
+  }
+  .identityTop {
+    gap: 14px;
+  }
+  .avatar {
+    width: 64px;
+    height: 64px;
+  }
+  .name {
+    font-size: 22px;
+  }
+  .launch {
+    display: none;
+  }
+  .identityFooter {
+    flex-direction: row;
+    gap: 12px;
+    align-items: end;
+  }
+  .identityFooter > p {
+    max-width: 140px;
+    font-size: 12px;
+  }
+  .stats {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 12px;
+  }
+  .stats > div {
+    display: grid;
+    grid-template-rows: 44px auto;
+    align-items: start;
+  }
+  .stats dt {
+    font-size: var(--mobile-text-secondary);
+    grid-row: 2;
+  }
+  .stats > div:nth-child(odd) .statDivider {
+    display: none;
+  }
+  .stats dd {
+    font-size: clamp(16px, 4.6vw, 18px);
+    grid-row: 1;
+  }
+  .balance {
+    font-size: 30px;
+  }
+  .collectionHead {
+    margin-bottom: 20px;
+  }
+  .collectionTitle {
+    font-size: 16px;
+  }
+  .tabList {
+    gap: 6px;
+  }
+  .tab {
+    flex: 1 0 auto;
+    padding-inline: 7px;
+    gap: 5px;
+    font-size: var(--mobile-text-control);
+  }
+  .tab .count {
+    display: none;
+  }
+  .tab svg {
+    display: none;
+  }
+  .holdings th {
+    padding-inline: 8px;
+    font-size: var(--mobile-text-secondary);
+  }
+  .holdings td {
+    padding: 16px 8px;
+    font-size: var(--mobile-text-control);
+  }
+  .token {
+    gap: 8px;
+  }
+  .tokenImage {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+  }
+  .tokenName {
+    font-size: var(--mobile-text-control);
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .tokenSymbol {
+    font-size: var(--mobile-text-meta);
+  }
+  .quantitySymbol {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  .workspace {
+    padding-inline: 12px;
+  }
+  .identityCard,
+  .balanceCard,
+  .collection {
+    padding: 16px;
+  }
+  .identityFooter {
+    flex-direction: column;
+    align-items: start;
+  }
+  .identityFooter > p {
+    max-width: none;
+  }
+  .stats {
+    width: 100%;
+    gap: 16px 12px;
+  }
+  .tab {
+    padding-inline: 3px;
+    font-size: var(--mobile-text-control);
+  }
+  .tabList {
+    gap: 4px;
+  }
+  .tokenName {
+    max-width: 96px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .address,
+  .tokenName {
+    transition: none;
+  }
+  .statArrow {
+    transition: none;
+  }
+  .statLink:hover .statArrow,
+  .statLink:focus-visible .statArrow {
+    transform: none;
+  }
+}
+
+.profileActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+.profileActions button {
+  gap: 6px;
+}
+.identityText {
+  flex: 1;
+}
+.totalPnl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.totalPnl [data-direction="positive"],
+.pnl[data-direction="positive"],
+.holdingChart[data-direction="positive"] {
+  color: var(--success-text);
+}
+.balanceChart[data-direction="positive"] {
+  color: var(--success-text);
+}
+.balanceChart[data-direction="negative"] {
+  color: var(--destructive);
+}
+.totalPnl [data-direction="negative"],
+.pnl[data-direction="negative"],
+.holdingChart[data-direction="negative"] {
+  color: var(--destructive);
+}
+.pnl {
+  display: flex;
+  align-items: flex-end;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 13px;
+}
+.pnl > span {
+  font-size: 11px;
+}
+.pnl > .pnlAmount {
+  font-size: inherit;
+}
+.holdingChart {
+  width: 120px;
+  height: 44px;
+  margin-left: auto;
+  color: var(--muted-foreground);
+}
+.holdingChart > div {
+  width: 100%;
+}
+.mobileLabel {
+  display: none;
+}
+.marketChange {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 6px;
+}
+.tokensTable td:last-child {
+  width: 42px;
+}
+.dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(480px, calc(100% - 32px));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--popover);
+  color: var(--popover-foreground);
+}
+.dialogHeader {
+  display: flex;
+  flex-shrink: 0;
+  align-items: start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 24px 24px 16px;
+}
+.dialogTitle {
+  font-family: var(--font-title), sans-serif;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.4;
+  outline: none;
+}
+.dialogBody {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 24px 24px;
+}
+.dialogDescription {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.7;
+}
+.referralIcon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  margin: 8px 0 20px;
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  border-radius: 50%;
+  color: var(--primary);
+}
+.referralField {
+  display: grid;
+  gap: 12px;
+  margin-top: 24px;
+}
+.referralDialog {
+  width: min(420px, calc(100% - 32px));
+}
+@media (max-width: 1000px) {
+  .profileActions {
+    margin-left: 96px;
+  }
+}
+@media (max-width: 767px) {
+  .profileActions {
+    width: 100%;
+    margin-left: 0;
+  }
+  .profileActions button {
+    flex: 1;
+  }
+  .balanceWithChart {
+    padding-bottom: 68px;
+  }
+  .tab {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .positionsTable,
+  .positionsTable tbody,
+  .tokensTable,
+  .tokensTable tbody {
+    display: block;
+    width: 100%;
+  }
+  .positionsTable thead,
+  .tokensTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .positionsTable tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 12px;
+    row-gap: 12px;
+    padding-block: 20px;
+    border-top: 1px solid var(--border);
+  }
+  .positionsTable td,
+  .tokensTable td {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+  .positionsTable .positionToken {
+    grid-column: 1;
+    grid-row: 1;
+    text-align: left;
+  }
+  .positionsTable .positionValue {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .positionsTable .positionPnl {
+    grid-column: 2;
+    grid-row: 2;
+  }
+  .positionsTable .positionQuantity {
+    grid-column: 1;
+    grid-row: 2;
+    text-align: left;
+  }
+  .positionsTable .positionChart {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+  .mobileLabel {
+    display: block;
+    margin-bottom: 6px;
+    font-size: var(--mobile-text-secondary);
+    color: var(--muted-foreground);
+  }
+  .positionPnl .mobileLabel {
+    margin: 5px 0 0;
+  }
+  .pnl {
+    font-size: var(--mobile-text-control);
+  }
+  .holdingChart {
+    width: 100%;
+    height: 44px;
+  }
+  .quantitySymbol {
+    display: inline;
+    margin-left: 5px;
+  }
+  .quantity {
+    display: inline;
+  }
+  .tokenName {
+    max-width: 160px;
+  }
+  .tokensTable tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    column-gap: 12px;
+    row-gap: 18px;
+    padding-block: 20px;
+    border-top: 1px solid var(--border);
+  }
+  .tokensTable .listToken {
+    grid-column: 1 / 3;
+    grid-row: 1;
+    text-align: left;
+  }
+  .tokensTable .listFavorite {
+    grid-column: 3;
+    grid-row: 1;
+    width: auto;
+  }
+  .tokensTable .listValue {
+    grid-column: 2 / 4;
+    grid-row: 2;
+  }
+  .tokensTable .listDate {
+    grid-column: 1;
+    grid-row: 2;
+    text-align: left;
+  }
+  .dialogHeader {
+    padding: 20px 20px 16px;
+  }
+  .dialogBody {
+    padding: 0 20px calc(24px + env(safe-area-inset-bottom));
+  }
+}
+@media (width < 48rem), (any-pointer: coarse) {
+  .stats dd {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+  }
+  .periodSelect {
+    min-height: 44px;
+  }
+  .address,
+  .explorerLink,
+  .statLink,
+  .statHelp {
+    min-height: 44px;
+  }
+  .explorerLink {
+    min-width: 44px;
+  }
+}
+.referralBodyWithActions {
+  padding-bottom: 24px;
+}
+@media (width < 48rem) {
+  .profileScope,
+  .balanceHeading,
+  .periodSelect {
+    font-size: var(--mobile-text-control);
+    line-height: 1.4;
+  }
+  .walletProvider,
+  .address,
+  .chainLabel,
+  .totalPnl,
+  .pnl > span {
+    font-size: var(--mobile-text-secondary);
+    line-height: 1.4;
+  }
+  .balanceUnavailable,
+  .empty p,
+  .dialogDescription {
+    font-size: var(--mobile-text-body);
+    line-height: 1.55;
+  }
+}
+@media (max-width: 380px) {
+  .profileActions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+  .tab {
+    flex: 1 0 auto;
+    padding-inline: 2px;
+  }
+  .tokenName {
+    max-width: 120px;
+  }
+}

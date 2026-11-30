@@ -1,0 +1,101 @@
+.tickerFrame {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  height: 100%;
+}
+.ticker {
+  min-width: 0;
+  font-variant-numeric: tabular-nums;
+  flex: 1;
+  overflow: hidden;
+  scrollbar-width: none;
+}
+.ticker::-webkit-scrollbar {
+  display: none;
+}
+.tickerTrack {
+  display: flex;
+  width: max-content;
+  transform: translate3d(var(--carousel-offset, 0px), 0, 0);
+  will-change: transform;
+}
+.ticker:focus-within {
+  overflow-x: auto;
+}
+.ticker:focus-within .tickerTrack {
+  transform: none;
+}
+.ticker:focus-within .tickerTrack > [aria-hidden] {
+  display: none;
+}
+.ticker[data-manual] {
+  overflow-x: auto;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+.ticker[data-manual]:active {
+  cursor: grabbing;
+}
+.ticker[data-manual] .tickerTrack {
+  transform: none;
+  will-change: auto;
+}
+.ticker[data-manual] .tickerTrack > [aria-hidden] {
+  display: none;
+}
+.routeProgress {
+  pointer-events: none;
+  position: fixed;
+  inset: 0 0 auto;
+  height: 3px;
+  z-index: 100;
+  background: linear-gradient(
+    90deg,
+    #fed043 0%,
+    #ffe897 32%,
+    #ec4ac9 72%,
+    #f59be7 100%
+  );
+  background-size: 200% 100%;
+  animation: route-progress 1400ms linear infinite;
+  box-shadow: 0 1px 8px #ec4ac94d;
+}
+.routeComplete {
+  animation: route-complete 240ms ease forwards;
+}
+@keyframes route-progress {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+@keyframes route-complete {
+  to {
+    opacity: 0;
+  }
+}
+.routeProgress:not([data-animated]) {
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ticker {
+    overflow-x: auto;
+  }
+  .tickerTrack {
+    transform: none;
+    will-change: auto;
+  }
+  .tickerTrack > [aria-hidden] {
+    display: none;
+  }
+  .routeProgress {
+    animation: none;
+  }
+  .routeComplete {
+    opacity: 0;
+  }
+}

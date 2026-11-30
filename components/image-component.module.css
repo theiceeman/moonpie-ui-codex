@@ -1,0 +1,74 @@
+@layer components {
+  .frame {
+    position: relative;
+    display: inline-block;
+    flex: none;
+    width: var(--media-width, auto);
+    height: var(--media-height, auto);
+    overflow: hidden;
+    isolation: isolate;
+    vertical-align: middle;
+    line-height: 0;
+    object-fit: cover;
+    background: color-mix(in srgb, var(--muted-foreground) 8%, var(--card));
+  }
+  .frame[data-image-state="loaded"] {
+    background-color: transparent;
+  }
+}
+.placeholder {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  transition: opacity 240ms var(--ease-ui);
+}
+.placeholder svg {
+  width: 46%;
+  height: 46%;
+  max-width: 52px;
+  max-height: 52px;
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+.image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  object-fit: inherit;
+  opacity: 0;
+  transition: opacity 240ms var(--ease-ui);
+}
+.frame[data-image-state="loading"] .placeholder {
+  animation: media-breathe 1.6s ease-in-out infinite alternate;
+}
+.frame[data-image-state="loaded"] .image {
+  opacity: 1;
+}
+.frame[data-image-state="loaded"] .placeholder {
+  opacity: 0;
+  animation: none;
+}
+.frame[data-motion-disabled] :is(.image, .placeholder) {
+  animation: none;
+  transition: none;
+}
+@keyframes media-breathe {
+  from {
+    opacity: 0.5;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .frame[data-image-state="loading"] .placeholder {
+    animation: none;
+  }
+  .image,
+  .placeholder {
+    transition: none;
+  }
+}

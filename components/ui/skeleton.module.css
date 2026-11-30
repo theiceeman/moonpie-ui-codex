@@ -1,0 +1,29 @@
+.skeleton {
+  min-width: 0;
+  background: var(--muted);
+}
+.skeleton[data-animated] {
+  animation: skeleton-breathe 1600ms ease-in-out infinite alternate;
+}
+.skeleton[data-media] {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.emblem {
+  width: min(46%, 52px);
+  height: auto;
+  max-height: 70%;
+  opacity: 0.3;
+  filter: grayscale(1);
+}
+@keyframes skeleton-breathe {
+  to {
+    opacity: 0.48;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton[data-animated] {
+    animation: none;
+  }
+}

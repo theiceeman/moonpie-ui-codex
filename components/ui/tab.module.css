@@ -1,0 +1,22 @@
+@media (width < 48rem), (any-pointer: coarse) {
+  .touchTarget[role="tab"],
+  .touchTarget[aria-pressed] {
+    min-height: max(44px, var(--tab-min-height, 0px));
+  }
+}
+
+@media (width < 48rem) {
+  [class~="launchpad-shell"] .touchTarget[role="tab"],
+  [data-launchpad-ui] .touchTarget[role="tab"],
+  [class~="launchpad-shell"] .touchTarget[aria-pressed],
+  [data-launchpad-ui] .touchTarget[aria-pressed] {
+    font-size: var(--mobile-text-control);
+  }
+}
+.list {
+  scrollbar-width: none;
+}
+
+.list::-webkit-scrollbar {
+  display: none;
+}

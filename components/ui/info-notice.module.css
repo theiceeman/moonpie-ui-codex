@@ -1,0 +1,6 @@
+@media (width < 48rem) {
+  [class~="launchpad-shell"] .notice,
+  [data-launchpad-ui] .notice {
+    font-size: var(--mobile-text-secondary);
+  }
+}

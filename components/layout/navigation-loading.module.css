@@ -1,0 +1,126 @@
+.frame {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.header {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  height: 56px;
+  padding: 16px 18px 8px;
+}
+.logo {
+  width: 112px;
+  height: 24px;
+  border-radius: 8px;
+}
+.collapse {
+  width: 16px;
+  height: 16px;
+  border-radius: 5px;
+}
+.main {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 14px 12px;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 38px;
+  padding: 0 8px;
+}
+.icon {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 6px;
+}
+.label {
+  max-width: calc(100% - 28px);
+  height: 12px;
+  border-radius: 999px;
+}
+.separator {
+  height: 1px;
+  margin: 14px 0 18px;
+  background: var(--border);
+}
+.launch {
+  width: 100%;
+  height: 36px;
+  border-radius: 999px;
+}
+.footer {
+  flex-shrink: 0;
+  padding: 12px;
+  border-top: 1px solid var(--border);
+}
+.promotion {
+  display: grid;
+  gap: 10px;
+  min-height: 172px;
+  margin-bottom: 14px;
+  padding: 14px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+}
+.promotionIcon {
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+}
+.promotionTitle {
+  width: 104px;
+  height: 13px;
+}
+.promotionLine {
+  width: 100%;
+  height: 10px;
+}
+.promotionLine + .promotionLine {
+  width: 70%;
+}
+.promotionAction {
+  width: 100px;
+  height: 12px;
+  margin-top: 4px;
+}
+.footerRow {
+  display: flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 12px;
+}
+.footerRow > div {
+  height: 11px;
+  border-radius: 999px;
+}
+.frame[data-collapsed] .header {
+  justify-content: center;
+  padding-inline: 12px;
+}
+.frame[data-collapsed] .logo {
+  width: 24px;
+}
+.frame[data-collapsed] :is(.collapse, .label, .footer, .separator) {
+  display: none;
+}
+.frame[data-collapsed] .main {
+  padding-inline: 15px;
+}
+.frame[data-collapsed] .row {
+  justify-content: center;
+  padding: 0;
+}
+.frame[data-collapsed] .launch {
+  width: 34px;
+  height: 34px;
+  margin-top: 16px;
+}

@@ -1,0 +1,443 @@
+.panel {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+}
+.entryFields {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.amountField {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--background);
+}
+.fieldHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-bottom: 14px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.fieldHead label {
+  color: var(--foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+.fieldHead strong {
+  color: var(--foreground);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.amountRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 34px;
+}
+.amountInput {
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font-size: var(--trade-amount-font-size, 28px);
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.currency {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.amountRow[data-amount-wide="true"] {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+.amountRow[data-amount-wide="true"] .amountInput {
+  flex: 1 1 100%;
+  width: 100%;
+}
+.amountRow[data-amount-wide="true"] .currency {
+  margin-left: auto;
+}
+.fixedPresets {
+  display: grid;
+  gap: 8px;
+  margin-top: 2px;
+}
+.presetLabel {
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.presetRow {
+  display: grid;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.presetRow button {
+  min-height: 36px;
+  min-width: 0;
+  padding: 5px 4px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--muted-foreground);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    color 160ms var(--ease-ui),
+    background-color 160ms var(--ease-ui),
+    border-color 160ms var(--ease-ui);
+}
+.presetRow button:hover:not(:disabled):not([aria-pressed="true"]) {
+  color: var(--control-hover-color);
+  background: var(--control-hover-bg);
+  border-color: color-mix(in srgb, var(--primary) 35%, var(--border));
+}
+.presetRow button[aria-pressed="true"] {
+  color: var(--primary-foreground);
+  background: var(--primary);
+  border-color: transparent;
+}
+.presetRow button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.presetRow button:disabled {
+  opacity: 0.4;
+}
+.receiveField {
+  display: grid;
+  gap: 8px;
+  padding: 15px 16px;
+  border-radius: 16px;
+  background: var(--secondary);
+}
+.receiveLabel {
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.receiveValue {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  font-size: 21px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.receiveValue > .receiveSymbol {
+  font-size: 14px;
+  font-weight: 500;
+  align-self: center;
+}
+.rateRow {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.step {
+  min-width: 0;
+}
+.status {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.statusHeader {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 10px 0 2px;
+  text-align: center;
+}
+.statusHeader .heading {
+  margin: 0;
+  font-size: 20px;
+}
+.statusHeader > [aria-live] {
+  width: 100%;
+  min-width: 0;
+}
+.statusHeader p {
+  margin: 0;
+}
+.statusArt {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  margin-bottom: 2px;
+}
+.statusArt > [data-image-frame] {
+  width: 100%;
+  height: 100%;
+  border-radius: 22px;
+  object-fit: cover;
+}
+.statusBadge {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  right: -6px;
+  bottom: -6px;
+  width: 32px;
+  height: 32px;
+  border: 3px solid var(--card);
+  border-radius: 50%;
+  background: var(--card);
+  color: var(--primary);
+}
+.statusArt[data-tone="success"] .statusBadge {
+  background: var(--success);
+  color: var(--success-foreground);
+}
+.statusArt[data-tone="error"] .statusBadge {
+  color: var(--loss-text);
+}
+.successReceive {
+  display: grid;
+  gap: 7px;
+  min-width: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.successReceive .amount {
+  color: var(--card-foreground);
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+.successReceive small {
+  font-size: 12px;
+}
+.continueArrow {
+  transition: transform var(--motion-fast) var(--ease-ui);
+}
+.actions [data-slot="button"]:hover .continueArrow {
+  transform: translateX(3px);
+}
+.step[data-motion-disabled] :is(.presetRow button, .continueArrow) {
+  transition: none;
+}
+.step[data-motion-disabled] .actions [data-slot="button"]:hover .continueArrow {
+  transform: none;
+}
+
+.heading {
+  color: var(--card-foreground);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.3;
+  outline: none;
+}
+
+.copy {
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.summary {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--background);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.summary > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.summary dt {
+  flex-shrink: 0;
+  color: var(--muted-foreground);
+}
+
+.summary dd {
+  min-width: 0;
+  margin: 0;
+  color: var(--foreground);
+  overflow-wrap: anywhere;
+  text-align: right;
+}
+
+.actions {
+  display: grid;
+  gap: 10px;
+}
+
+.secondary {
+  justify-self: center;
+  padding: 4px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.secondary:hover {
+  color: var(--foreground);
+}
+
+.secondary:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
+.error {
+  color: var(--destructive);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.notice {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.amount {
+  color: var(--success-text);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.quoteLine {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px 12px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.quoteLine > span {
+  min-width: 0;
+}
+
+.quoteLine > span:last-child {
+  margin-left: auto;
+  text-align: right;
+}
+
+.pending {
+  color: var(--muted-foreground);
+  font-size: 14px;
+}
+
+.statusArt[data-pending] .statusBadge svg {
+  flex-shrink: 0;
+  animation: trade-spin 1.2s linear infinite;
+}
+.status[data-motion-disabled] .statusBadge svg {
+  animation: none;
+}
+
+@keyframes trade-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (width < 48rem) {
+  .fieldHead,
+  .fieldHead label,
+  .presetLabel,
+  .receiveLabel,
+  .rateRow {
+    font-size: var(--mobile-text-secondary);
+  }
+  .presetRow button {
+    min-height: 44px;
+    font-size: var(--mobile-text-control);
+  }
+  .amountInput {
+    flex: 1 1 120px;
+    width: auto;
+    font-size: var(--trade-amount-font-size, 28px);
+  }
+  .currency {
+    margin-left: auto;
+  }
+  .receiveValue {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .copy,
+  .pending,
+  .successReceive {
+    font-size: var(--mobile-text-body);
+  }
+
+  .summary,
+  .secondary,
+  .percentage {
+    font-size: var(--mobile-text-control);
+  }
+  .secondary {
+    display: inline-flex;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    padding: 8px 12px;
+  }
+
+  .summary dt,
+  .notice,
+  .error,
+  .quoteLine {
+    font-size: var(--mobile-text-secondary);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .presetRow button {
+    transition: none;
+  }
+  .statusBadge svg {
+    animation: none;
+  }
+  .continueArrow {
+    transition: none;
+  }
+  .actions [data-slot="button"]:hover .continueArrow {
+    transform: none;
+  }
+}

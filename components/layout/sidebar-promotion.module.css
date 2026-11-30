@@ -1,0 +1,110 @@
+.card {
+  position: relative;
+  display: flex;
+  flex-shrink: 0;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 8px;
+  padding: 14px;
+  overflow: hidden;
+  border: 1px solid var(--sidebar-border);
+  border-radius: 16px;
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--primary) 12%, var(--card)),
+    var(--card) 75%
+  );
+  color: var(--card-foreground);
+  text-decoration: none;
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.art {
+  position: relative;
+  display: flex;
+  height: 46px;
+  align-items: center;
+  margin: -2px 0 5px;
+  color: var(--primary);
+}
+
+.ring,
+.orbit {
+  position: absolute;
+  width: 100px;
+  height: 100px;
+  border: 1px solid color-mix(in srgb, var(--primary) 20%, transparent);
+  border-radius: 50%;
+  pointer-events: none;
+}
+
+.ring {
+  top: -63px;
+  right: -21px;
+}
+
+.orbit {
+  top: -43px;
+  right: -51px;
+  border-color: color-mix(in srgb, #ec4ac9 18%, transparent);
+}
+
+.gift {
+  padding: 7px;
+  box-sizing: content-box;
+  border: 1px solid color-mix(in srgb, var(--primary) 20%, transparent);
+  border-radius: 13px;
+  background: color-mix(in srgb, var(--primary) 8%, var(--card));
+  transition: transform var(--motion-fast) var(--ease-ui);
+}
+
+.card:hover .gift {
+  transform: translateY(-2px) rotate(-3deg);
+}
+
+.title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.copy {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.action {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.action svg {
+  transition: transform var(--motion-fast) var(--ease-ui);
+}
+
+.card:hover .action svg {
+  transform: translate(1px, -1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gift,
+  .action svg {
+    transition: none;
+  }
+
+  .card:hover .gift,
+  .card:hover .action svg {
+    transform: none;
+  }
+}

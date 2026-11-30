@@ -1,0 +1,199 @@
+.page {
+  width: 100%;
+  max-width: 1480px;
+  margin: 0 auto;
+  padding: 28px 24px 64px;
+}
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(310px, 360px);
+  grid-template-areas: "main side";
+  gap: var(--layout-card-gap);
+  align-items: start;
+}
+.main,
+.side {
+  display: grid;
+  gap: var(--layout-card-gap);
+  min-width: 0;
+  align-content: start;
+}
+.main {
+  grid-area: main;
+  grid-template-areas: "overview" "chart" "activity";
+}
+.overview {
+  grid-area: overview;
+}
+.chart {
+  grid-area: chart;
+}
+.activity {
+  grid-area: activity;
+}
+.side {
+  grid-area: side;
+}
+.card {
+  display: grid;
+  min-width: 0;
+  gap: 18px;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: 24px;
+  background: var(--card);
+}
+.identity {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+.art {
+  flex: 0 0 64px;
+  height: 64px;
+  border-radius: 20px;
+}
+.lines {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  gap: 12px;
+}
+.title {
+  width: min(100%, 180px);
+  height: 22px;
+  border-radius: 999px;
+}
+.subtitle {
+  width: min(100%, 130px);
+  height: 13px;
+  border-radius: 999px;
+}
+.action {
+  flex: 0 0 60px;
+  width: 60px;
+  height: 36px;
+  border-radius: 999px;
+}
+.price {
+  width: min(100%, 190px);
+  height: 40px;
+  border-radius: 10px;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.metrics > div {
+  display: grid;
+  gap: 12px;
+}
+.metrics > div > div {
+  height: 14px;
+  border-radius: 999px;
+}
+.metrics > div > div + div {
+  width: 75%;
+  height: 18px;
+}
+.chartToolbar {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.tabs {
+  width: 100%;
+  height: 40px;
+  border-radius: 999px;
+}
+.plot {
+  position: relative;
+  height: 356px;
+  border-radius: 14px;
+}
+.activityTabs {
+  width: min(100%, 560px);
+  height: 38px;
+  border-radius: 999px;
+}
+.table {
+  display: grid;
+}
+.tableRow {
+  display: grid;
+  grid-template-columns: 30px minmax(60px, 1fr) minmax(40px, 0.7fr) minmax(
+      40px,
+      0.7fr
+    );
+  gap: 16px;
+  align-items: center;
+  min-height: 54px;
+  border-top: 1px solid var(--border);
+}
+.tableRow > div {
+  height: 14px;
+  border-radius: 999px;
+}
+.tableRow .avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+}
+.amount {
+  height: 92px;
+  border-radius: 16px;
+}
+.row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.row > div {
+  height: 34px;
+  border-radius: 999px;
+}
+.button {
+  height: 44px;
+  border-radius: 999px;
+}
+@media (width < 75rem) {
+  .page {
+    max-width: 850px;
+    padding: 24px 20px 150px;
+  }
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "overview" "chart" "side" "activity";
+  }
+  .main {
+    display: contents;
+  }
+  .side {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .desktop {
+    display: none;
+  }
+}
+@media (width < 48rem) {
+  .page {
+    padding: 20px 16px 150px;
+  }
+  .side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 20px;
+  }
+  .card {
+    padding: 16px;
+  }
+  .plot {
+    height: 300px;
+  }
+}

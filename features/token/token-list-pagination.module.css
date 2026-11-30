@@ -1,0 +1,124 @@
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  min-width: 0;
+  border-top: 1px solid var(--border);
+  padding: 14px 20px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+}
+.summary,
+.controls,
+.rows,
+.navigation,
+.jump {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.summary,
+.controls {
+  gap: 12px 16px;
+}
+.count {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.pageSize.pageSize {
+  width: 76px;
+  min-width: 76px;
+  min-height: 44px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.sizeOption {
+  min-height: 44px;
+}
+.arrow.arrow,
+.go.go {
+  min-width: 44px;
+  min-height: 44px;
+}
+.latest.latest {
+  min-height: 44px;
+}
+.pageStatus {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.jump {
+  margin: 0;
+}
+.jump label {
+  white-space: nowrap;
+}
+.pageInput.pageInput {
+  width: 64px;
+  min-width: 0;
+  height: 44px;
+  border-radius: 999px;
+  padding: 8px;
+  text-align: center;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.compactFooter {
+  flex-wrap: nowrap;
+  gap: 12px;
+}
+.optionsTrigger.optionsTrigger {
+  flex: none;
+  min-height: 44px;
+  font-size: var(--mobile-text-control);
+}
+.newDot {
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--primary);
+}
+.sheetOptions {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+  padding: 4px 18px 18px;
+  font-size: var(--mobile-text-control);
+}
+.sheetOptions .rows {
+  flex-wrap: nowrap;
+  justify-content: space-between;
+}
+.sheetOptions .controls {
+  display: grid;
+  gap: 20px;
+}
+.sheetOptions .navigation {
+  justify-content: space-between;
+}
+.sheetOptions .jump {
+  justify-content: space-between;
+}
+.sheetSelectPositioner.sheetSelectPositioner {
+  z-index: 60;
+}
+@media (width < 48rem) {
+  .footer {
+    padding: 12px 16px;
+    font-size: var(--mobile-text-secondary);
+  }
+  .pageSize.pageSize {
+    font-size: var(--mobile-text-control);
+  }
+  .pageInput.pageInput {
+    font-size: var(--mobile-text-input);
+  }
+  .controls {
+    width: 100%;
+  }
+}

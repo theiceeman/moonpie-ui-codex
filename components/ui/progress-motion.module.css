@@ -1,0 +1,41 @@
+.fill,
+.ring,
+.reveal {
+  --progress-duration: 600ms;
+  --progress-easing: var(--ease-ui);
+}
+
+.fill {
+  width: 100%;
+  transform: scaleX(var(--progress-scale));
+  transform-origin: left center;
+  transition:
+    transform var(--progress-duration) var(--progress-easing),
+    background-color var(--progress-duration) ease,
+    color var(--progress-duration) ease;
+}
+
+.ring {
+  stroke-dasharray: 100 100;
+  stroke-dashoffset: var(--progress-offset);
+  transition: stroke-dashoffset var(--progress-duration) var(--progress-easing);
+}
+
+.reveal {
+  clip-path: inset(0 var(--progress-inset) 0 0);
+  transition: clip-path var(--progress-duration) var(--progress-easing);
+}
+
+.fill[data-updates="false"],
+.ring[data-updates="false"],
+.reveal[data-updates="false"] {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fill,
+  .ring,
+  .reveal {
+    transition: none;
+  }
+}

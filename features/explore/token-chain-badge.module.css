@@ -1,0 +1,28 @@
+.badge {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  padding: 1px;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.badge[data-chain="assetchain"] {
+  background: #ffffff;
+}
+
+.badge[data-chain="bnb"] {
+  background: #f0b90b;
+}
+
+.badge[data-chain="robinhood"] {
+  background: #ccff00;
+}
+
+.mark {
+  display: block;
+  flex-shrink: 0;
+  object-fit: contain;
+}

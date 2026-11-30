@@ -1,0 +1,11 @@
+@media (width < 48rem) {
+  [class~="launchpad-shell"] .description,
+  [data-launchpad-ui] .description {
+    font-size: var(--mobile-text-body);
+  }
+
+  [class~="launchpad-shell"] .meta,
+  [data-launchpad-ui] .meta {
+    font-size: var(--mobile-text-meta);
+  }
+}

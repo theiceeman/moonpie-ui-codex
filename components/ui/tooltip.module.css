@@ -1,0 +1,71 @@
+.positioner {
+  z-index: 100;
+  isolation: isolate;
+}
+:where(.popup) {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 24px));
+  padding: 8px 11px;
+  border-radius: 10px;
+  background: var(--popover);
+  color: var(--popover-foreground);
+  font-size: 12px;
+  line-height: 1.45;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  box-shadow: 0 6px 20px #0000001f;
+  transform-origin: var(--transform-origin);
+  transition:
+    opacity 140ms ease,
+    transform 140ms ease;
+  cursor: default;
+  user-select: none;
+}
+.popup[data-slot="tooltip-content"] {
+  border: 0;
+}
+.arrow {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 1px;
+  background: inherit;
+  transform: rotate(45deg);
+  pointer-events: none;
+}
+.arrow[data-side="top"] {
+  bottom: -4px;
+}
+.arrow[data-side="bottom"] {
+  top: -4px;
+}
+.arrow[data-side="left"] {
+  right: -4px;
+}
+.arrow[data-side="right"] {
+  left: -4px;
+}
+:where(.popup)[data-starting-style],
+:where(.popup)[data-ending-style] {
+  opacity: 0;
+  transform: translateY(2px);
+}
+:where(.popup)[data-motion-disabled="true"] {
+  transition: none;
+}
+:where(.popup)[data-motion-disabled="true"][data-starting-style],
+:where(.popup)[data-motion-disabled="true"][data-ending-style] {
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(.popup) {
+    transition: none;
+  }
+  :where(.popup)[data-starting-style],
+  :where(.popup)[data-ending-style] {
+    transform: none;
+  }
+}

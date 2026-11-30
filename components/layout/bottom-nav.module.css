@@ -1,0 +1,101 @@
+.icon {
+  position: relative;
+  display: grid;
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  place-items: center;
+}
+
+.external {
+  position: absolute;
+  top: -3px;
+  right: -4px;
+}
+
+.launch.launch {
+  position: relative;
+  isolation: isolate;
+  width: 50px;
+  min-width: 50px;
+  height: 50px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--primary-foreground);
+  box-shadow: 0 4px 12px #00000014;
+}
+
+.launch::before {
+  position: absolute;
+  z-index: -1;
+  inset: -7px;
+  border-radius: inherit;
+  background: linear-gradient(115deg, #fed043, #ffeb8f 40%, #efa0cf 80%);
+  content: "";
+  filter: blur(11px);
+  opacity: 0.38;
+  transform: translateY(3px) scale(0.95);
+  pointer-events: none;
+}
+
+.launch::after {
+  position: absolute;
+  z-index: 0;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    120deg,
+    #ffeb8f00 20%,
+    #ffeb8f 45%,
+    #efa0cf 75%,
+    #ffeb8f00
+  );
+  background-size: 240% 100%;
+  content: "";
+  opacity: 0.16;
+  pointer-events: none;
+}
+
+.launch[data-motion="true"]::before {
+  animation: launch-glow 7s ease-in-out infinite alternate;
+}
+
+.launch[data-motion="true"]::after {
+  animation: launch-overlay 7s ease-in-out infinite alternate;
+}
+
+.launch:hover,
+.launch[data-active="true"] {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+
+.plus {
+  position: relative;
+  z-index: 1;
+}
+
+.plus > path:first-child {
+  display: none;
+}
+
+@keyframes launch-glow {
+  to {
+    opacity: 0.55;
+    transform: translateY(1px) scale(1.08);
+  }
+}
+
+@keyframes launch-overlay {
+  to {
+    background-position: 100% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launch[data-motion="true"]::before,
+  .launch[data-motion="true"]::after {
+    animation: none;
+  }
+}

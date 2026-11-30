@@ -1,0 +1,90 @@
+.dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(420px, calc(100vw - 32px));
+  border: 1px solid var(--border);
+  background: var(--popover);
+  color: var(--popover-foreground);
+}
+
+.close {
+  position: absolute;
+  z-index: 1;
+  top: 16px;
+  right: 16px;
+}
+
+.body {
+  display: grid;
+  gap: 20px;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 28px 24px 24px;
+}
+
+.header {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  margin-bottom: 14px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--primary) 8%, transparent);
+  color: var(--primary);
+}
+
+.title {
+  font-family: var(--font-title), sans-serif;
+  font-size: 20px;
+  font-weight: 500;
+  line-height: 1.3;
+  outline: none;
+}
+
+.description {
+  max-width: 310px;
+  margin-top: 8px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.55;
+}
+
+.field {
+  display: grid;
+  gap: 8px;
+}
+
+.field label {
+  color: var(--popover-foreground);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.dialog .actions {
+  padding-top: 0;
+  border-top: 0;
+}
+
+@media (width < 48rem) {
+  .description {
+    font-size: var(--mobile-text-body);
+  }
+  .field label {
+    font-size: var(--mobile-text-control);
+  }
+  .body {
+    padding: 28px 20px max(24px, env(safe-area-inset-bottom));
+  }
+
+  .body:has(+ [data-slot="dialog-actions"]) {
+    padding-bottom: 24px;
+  }
+}

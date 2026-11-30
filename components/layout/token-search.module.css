@@ -1,0 +1,450 @@
+.body {
+  min-width: 0;
+  min-height: 0;
+  max-height: min(52dvh, 450px);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 20px 0 max(20px, env(safe-area-inset-bottom));
+}
+
+.searchInput::-webkit-search-cancel-button,
+.searchInput::-webkit-search-decoration,
+.searchInput::-webkit-search-results-button,
+.searchInput::-webkit-search-results-decoration {
+  appearance: none;
+  display: none;
+}
+
+.clearQuery {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 30px;
+  height: 32px;
+  margin-right: -6px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition:
+    color var(--motion-fast) var(--ease-ui),
+    background-color var(--motion-fast) var(--ease-ui);
+}
+
+.clearQuery:hover {
+  background: var(--control-hover-bg);
+  color: var(--control-hover-color);
+}
+
+.clearQuery:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.browse {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  gap: 25px;
+}
+
+.heading {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 24px;
+  margin: 0 24px 10px;
+}
+
+.heading h2 {
+  margin: 0;
+  color: var(--card-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.heading > svg {
+  flex-shrink: 0;
+  color: var(--primary);
+}
+
+.period {
+  margin-left: auto;
+  color: var(--muted-foreground);
+  font-size: 11px;
+}
+
+.hotViewport {
+  min-width: 0;
+  width: 100%;
+  overflow: hidden;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black 18px,
+    black calc(100% - 18px),
+    transparent
+  );
+}
+
+.hotTrack {
+  display: flex;
+  width: max-content;
+  transform: translate3d(var(--carousel-offset, 0px), 0, 0);
+  will-change: transform;
+}
+
+.hotList {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  margin: 0;
+  padding: 3px 12px 5px 0;
+  list-style: none;
+}
+
+.hotList > li {
+  flex-shrink: 0;
+}
+
+.hotLink {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 5px 8px;
+  border-radius: 999px;
+  color: var(--card-foreground);
+  font-size: 12px;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--motion-fast) var(--ease-ui);
+}
+
+.rank {
+  flex: 0 0 3ch;
+  width: 3ch;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.hotChange {
+  flex: 0 0 84px;
+  width: 84px;
+}
+.hotChange > span {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.thumbnail {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+}
+
+.thumbnail > [data-image-frame] {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.chainBadge {
+  position: absolute;
+  right: -3px;
+  bottom: -2px;
+}
+
+.symbol {
+  max-width: 100px;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hotCopy {
+  display: flex;
+}
+
+.hotViewport[data-manual] {
+  overflow-x: auto;
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+}
+
+.hotViewport[data-manual]:active {
+  cursor: grabbing;
+}
+
+.hotViewport[data-manual] .hotTrack,
+.hotViewport:focus-within .hotTrack {
+  transform: none;
+  will-change: auto;
+}
+
+.hotViewport[data-manual] .hotCopy,
+.hotViewport:focus-within .hotCopy {
+  display: none;
+}
+
+.hotViewport:focus-within {
+  overflow-x: auto;
+}
+
+.recentList {
+  display: flex;
+  gap: 9px;
+  margin: 0;
+  padding: 3px 24px 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  list-style: none;
+}
+
+.recentItem {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  padding-right: 5px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--background);
+}
+
+.recentLink {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 43px;
+  padding: 5px 6px 5px 8px;
+  border-radius: 999px;
+  color: var(--card-foreground);
+  text-decoration: none;
+}
+
+.remove,
+.clear {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition:
+    color var(--motion-fast) var(--ease-ui),
+    background-color var(--motion-fast) var(--ease-ui);
+}
+
+.remove {
+  width: 30px;
+  height: 32px;
+}
+
+.clear {
+  min-height: 28px;
+  margin-left: auto;
+  padding: 4px 7px;
+  font-size: 12px;
+}
+
+.hotLink:hover,
+.recentLink:hover,
+.remove:hover,
+.clear:hover {
+  background: var(--control-hover-bg);
+  color: var(--control-hover-color);
+}
+
+.hotLink:focus-visible,
+.recentLink:focus-visible,
+.remove:focus-visible,
+.clear:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.empty {
+  margin: 0;
+  padding: 8px 24px 2px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.resultCount {
+  margin: 0;
+  padding: 0 24px 10px;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+
+.results {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0 12px;
+  list-style: none;
+}
+
+.result {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border-radius: 18px;
+  color: var(--card-foreground);
+  text-decoration: none;
+  transition: background-color var(--motion-fast) var(--ease-ui);
+}
+
+.result:hover {
+  background: var(--control-hover-bg);
+}
+
+.result:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.result .thumbnail {
+  width: 46px;
+  height: 46px;
+}
+
+.result .thumbnail > [data-image-frame] {
+  border-radius: 12px;
+}
+
+.resultIdentity {
+  display: grid;
+  flex: 1;
+  gap: 5px;
+  min-width: 0;
+}
+
+.resultName {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.resultSymbol,
+.creator {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.resultValue {
+  display: grid;
+  flex-shrink: 0;
+  gap: 5px;
+  color: var(--muted-foreground);
+  font-size: 11px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.resultValue strong {
+  color: var(--card-foreground);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.hotViewport,
+.recentList {
+  min-width: 0;
+}
+
+@media (width < 380px) {
+  .result {
+    gap: 9px;
+    padding-inline: 9px;
+  }
+  .result .thumbnail {
+    width: 38px;
+    height: 38px;
+  }
+  .resultValue {
+    max-width: 90px;
+  }
+}
+
+@media (width < 768px) {
+  .dialog[data-token-search-dialog][data-slot="dialog-popup"][data-mobile-sheet] {
+    top: 0;
+    height: 100dvh;
+    max-height: 100dvh;
+    padding-top: env(safe-area-inset-top);
+  }
+
+  .body {
+    flex: 1;
+    max-height: none;
+  }
+}
+
+@media (width < 48rem) {
+  .dialog[data-launchpad-ui] .body,
+  .dialog[data-launchpad-ui] .empty {
+    font-size: var(--mobile-text-body);
+  }
+
+  .dialog[data-launchpad-ui] .searchInput {
+    font-size: var(--mobile-text-input);
+  }
+
+  .dialog[data-launchpad-ui] .heading h2,
+  .dialog[data-launchpad-ui] .hotLink,
+  .dialog[data-launchpad-ui] .recentLink,
+  .dialog[data-launchpad-ui] .symbol,
+  .dialog[data-launchpad-ui] .clear,
+  .dialog[data-launchpad-ui] .resultName {
+    font-size: var(--mobile-text-control);
+  }
+
+  .dialog[data-launchpad-ui] .resultCount,
+  .dialog[data-launchpad-ui] .resultSymbol,
+  .dialog[data-launchpad-ui] .creator,
+  .dialog[data-launchpad-ui] .resultValue strong {
+    font-size: var(--mobile-text-secondary);
+  }
+
+  .dialog[data-launchpad-ui] .period,
+  .dialog[data-launchpad-ui] .rank,
+  .dialog[data-launchpad-ui] .resultValue {
+    font-size: var(--mobile-text-meta);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hotLink,
+  .recentLink,
+  .remove,
+  .clear,
+  .clearQuery,
+  .result {
+    transition: none;
+  }
+}

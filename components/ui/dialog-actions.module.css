@@ -1,0 +1,33 @@
+.actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  flex-shrink: 0;
+  gap: 10px;
+  padding: 16px 24px 24px;
+  border-top: 1px solid var(--border);
+}
+
+.actions[data-layout="single"] {
+  grid-template-columns: minmax(0, 200px);
+  justify-content: center;
+}
+
+.actions > button,
+.actions > a {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+}
+
+@media (width < 48rem) {
+  .actions {
+    padding: 16px 20px max(24px, env(safe-area-inset-bottom));
+  }
+  .actions[data-layout="single"] {
+    grid-template-columns: minmax(0, min(100%, 280px));
+  }
+  .actions > button,
+  .actions > a {
+    min-height: 48px;
+  }
+}

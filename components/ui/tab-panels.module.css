@@ -1,0 +1,9 @@
+.content {
+  width: 100%;
+  min-width: 0;
+}
+/* Base UI keeps the outgoing panel mounted until its animations complete. Its
+   draft remains mounted, but it must not contribute to the measured height. */
+.content > [role="tabpanel"][inert] {
+  display: none;
+}

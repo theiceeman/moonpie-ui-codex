@@ -1,0 +1,997 @@
+.workspace {
+  --reward-page-gutter: 28px;
+  width: 100%;
+  max-width: 1440px;
+  margin-inline: auto;
+  padding: 32px var(--reward-page-gutter) 48px;
+}
+.intro,
+.introActions,
+.cardHeading,
+.communityHeading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+.intro {
+  margin-bottom: 28px;
+}
+.intro > :first-child {
+  margin-bottom: 0;
+}
+.introActions {
+  justify-content: flex-end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.aboutLabel,
+.network,
+.tag {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.network {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+.introActions > .network {
+  margin-right: 14px;
+}
+.panel {
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+  color: var(--card-foreground);
+  overflow: hidden;
+}
+.balanceCard,
+.inviteCard {
+  padding: 24px;
+}
+.cardHeading {
+  margin-bottom: 22px;
+}
+.cardHeading h2,
+.communityHeading h2 {
+  font-size: 20px;
+  line-height: 1.3;
+}
+.cardHeading > svg {
+  color: var(--primary);
+}
+.muted,
+.small {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  line-height: 1.6;
+}
+.balance {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+  font-size: clamp(28px, 3.3vw, 40px);
+  line-height: 1.3;
+  letter-spacing: -0.025em;
+}
+.balance > span:last-child {
+  font-size: 15px;
+  color: var(--muted-foreground);
+  letter-spacing: 0;
+}
+.balanceStats {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 20px 0;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--border);
+}
+.balanceStats dt {
+  color: var(--muted-foreground);
+  font-size: 12px;
+  margin-bottom: 5px;
+}
+.balanceStats dd {
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.claimButton {
+  width: auto;
+}
+.claimButton + p,
+.claimActionAnchor + p {
+  margin-top: 10px;
+  text-align: left;
+}
+.connectState {
+  min-height: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 18px;
+}
+.connectState p {
+  max-width: 340px;
+  color: var(--muted-foreground);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.inviteCard {
+  background: linear-gradient(
+    130deg,
+    color-mix(in srgb, var(--primary) 7%, var(--card)),
+    var(--card) 80%
+  );
+}
+.inviteIcon {
+  width: 46px;
+  height: 46px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  color: var(--primary);
+}
+.inviteCard .cardHeading {
+  margin-bottom: 15px;
+}
+.inviteCard h2 {
+  font-size: 22px;
+}
+.inviteCard > p {
+  margin: 8px 0 18px;
+  max-width: 350px;
+  font-size: 13px;
+  color: var(--muted-foreground);
+  line-height: 1.65;
+}
+.inviteField {
+  border: 1px dashed color-mix(in srgb, var(--primary) 28%, var(--border));
+  padding: 10px 14px;
+  border-radius: var(--radius-compact);
+  margin-bottom: 16px;
+}
+.inviteField > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 30px;
+}
+.inviteField strong {
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.inviteCard > button {
+  width: 100%;
+}
+
+.communityHeading p {
+  margin-top: 5px;
+}
+.tag {
+  display: inline-flex;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: var(--muted);
+  white-space: nowrap;
+}
+.avatar {
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.community {
+  padding-top: 24px;
+  scroll-margin-top: 150px;
+}
+.communityHeading {
+  padding: 0 24px 22px;
+  flex-wrap: wrap;
+}
+.tabs {
+  min-width: 0;
+  margin-inline: 24px;
+  max-width: calc(100% - 48px);
+  overflow-x: auto;
+  padding-block: 3px;
+}
+.tabs button {
+  display: inline-flex;
+  gap: 7px;
+  white-space: nowrap;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  min-width: 128px;
+  flex: 0 0 auto;
+}
+.tableToolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 22px 24px;
+}
+.search {
+  position: relative;
+  width: min(100%, 260px);
+}
+.search > svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted-foreground);
+}
+.search input {
+  padding-left: 40px;
+  width: 100%;
+  border-radius: 999px;
+}
+.dataTable {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+.dataTable th {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+  background: color-mix(in srgb, var(--muted) 35%, transparent);
+}
+.dataTable th,
+.dataTable td {
+  padding: 18px 20px;
+  border-bottom: 1px solid var(--border);
+}
+.dataTable tr:last-child td {
+  border-bottom: 0;
+}
+.dataTable small {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  margin-left: 5px;
+}
+.transactionLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 32px;
+  white-space: nowrap;
+  color: var(--primary);
+}
+.transactionLink:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.transactionTooltip {
+  max-width: min(360px, calc(100vw - 32px));
+  overflow-wrap: anywhere;
+}
+.transactionTooltip > span {
+  display: block;
+}
+.transactionTooltip > span + span {
+  margin-top: 6px;
+}
+.dataTable .sampleTransaction {
+  display: block;
+  margin-left: 0;
+}
+.dataTable tr[data-own] {
+  background: color-mix(in srgb, var(--primary) 4%, transparent);
+}
+.rankCell > span {
+  display: inline-flex;
+  width: 25px;
+  height: 25px;
+  justify-content: center;
+  align-items: center;
+  border-radius: 50%;
+  background: var(--muted);
+  font-size: 12px;
+}
+.person {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+.person > span {
+  display: grid;
+  gap: 3px;
+}
+.person strong {
+  font-size: 13px;
+}
+.person small {
+  margin-left: 0;
+  font-size: 11px;
+}
+.validity,
+.tier,
+.you {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  font-size: 11px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+.validity[data-valid] {
+  color: var(--success-text);
+  background: color-mix(in srgb, var(--success) 10%, transparent);
+}
+.dataTable[data-kind="referrals"] td:first-child .validity {
+  display: flex;
+  margin: 7px 0 0 41px;
+}
+.you {
+  margin-left: 8px;
+  color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 9%, transparent);
+}
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--border);
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
+.pagination > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.empty {
+  min-height: 220px;
+  padding: 30px 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-align: center;
+}
+.empty h3 {
+  font-size: 17px;
+  color: var(--card-foreground);
+}
+.empty p {
+  max-width: 400px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.retry {
+  display: flex;
+  margin: 0 auto 26px;
+}
+.profileSummary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+  padding: 30px;
+}
+.profileSummary h3 {
+  font-size: 20px;
+  font-family: var(--font-title), sans-serif;
+  margin-bottom: 7px;
+}
+.profileSummary p {
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.profileSummary > strong {
+  font-size: 23px;
+  margin-left: auto;
+}
+.profileSummary > strong > span:last-child {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.profileSummary a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.dialog {
+  width: min(460px, calc(100% - 32px));
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  padding: 0;
+}
+.dialogClose {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  z-index: 2;
+}
+.dialogBody {
+  padding: 32px 24px 24px;
+  text-align: center;
+}
+.claimIcon {
+  display: flex;
+  width: 68px;
+  height: 68px;
+  align-items: center;
+  justify-content: center;
+  margin: 4px auto 20px;
+  color: var(--primary);
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+}
+.claimIcon[data-success] {
+  color: var(--success-text);
+  background: color-mix(in srgb, var(--success) 12%, transparent);
+}
+.dialogTitle {
+  font-size: 22px;
+  font-family: var(--font-title), sans-serif;
+  line-height: 1.4;
+}
+.dialogDescription {
+  margin: 10px auto 18px;
+  max-width: 350px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.65;
+}
+.claimAmount {
+  display: block;
+  font-size: 32px;
+  margin: 18px 0;
+}
+.claimTotal {
+  margin: 18px 0;
+}
+.claimTotal .claimAmount {
+  margin: 0 0 4px;
+}
+.claimAmount > span:last-child {
+  font-size: 16px;
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+.reviewDetails {
+  padding: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-compact);
+  font-size: 12px;
+}
+.reviewDetails > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+}
+.reviewDetails dt {
+  color: var(--muted-foreground);
+}
+.reviewDetails dd {
+  text-align: right;
+}
+.codeLabel {
+  display: block;
+  margin-bottom: 8px;
+  text-align: left;
+  font-size: 13px;
+}
+.errorText {
+  margin-top: 10px;
+  font-size: 12px;
+  color: var(--loss-text);
+}
+.srStatus {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+@media (width < 64rem) {
+  .intro {
+    align-items: flex-start;
+  }
+  .introActions > .network {
+    display: none;
+  }
+  .balanceCard,
+  .inviteCard {
+    padding: 20px;
+  }
+  .dataTable th,
+  .dataTable td {
+    padding-inline: 14px;
+  }
+}
+@media (width < 48rem) {
+  .workspace {
+    --reward-page-gutter: 16px;
+    padding: 24px var(--reward-page-gutter) 32px;
+  }
+  .intro {
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+  .introActions {
+    gap: 6px;
+  }
+  .balance {
+    font-size: 36px;
+  }
+  .balanceStats {
+    gap: 10px;
+  }
+  .balanceStats dt {
+    font-size: 11px;
+  }
+  .balanceStats dd {
+    font-size: 16px;
+  }
+  .connectState {
+    min-height: 130px;
+  }
+
+  .communityHeading h2 {
+    font-size: 18px;
+  }
+  .tag {
+    font-size: 10px;
+    padding: 5px 8px;
+  }
+  .communityHeading {
+    padding: 0 18px 18px;
+    align-items: flex-start;
+  }
+  .tabs {
+    margin-inline: 16px;
+    max-width: calc(100% - 32px);
+  }
+  .tabs button {
+    justify-content: center;
+    padding-inline: 16px;
+  }
+  .tabs button svg {
+    display: none;
+  }
+  .tableToolbar {
+    padding: 18px 16px;
+    gap: 10px;
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .search {
+    width: 100%;
+  }
+  .dataTable,
+  .dataTable tbody {
+    display: block;
+  }
+  .dataTable thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .dataTable tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 18px 8px;
+    padding: 18px 16px;
+    border-top: 1px solid var(--border);
+  }
+  .dataTable td {
+    display: block;
+    padding: 0;
+    min-width: 0;
+    border: 0;
+    font-size: 13px;
+  }
+  .dataTable td[data-label]::before {
+    display: block;
+    content: attr(data-label);
+    font-size: 11px;
+    color: var(--muted-foreground);
+    margin-bottom: 6px;
+  }
+  .dataTable[data-kind="leaderboard"] td:first-child {
+    grid-row: 1;
+    grid-column: 1;
+    align-self: center;
+  }
+  .dataTable[data-kind="leaderboard"] td:nth-child(2) {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    margin-left: 34px;
+  }
+  .dataTable[data-kind="leaderboard"] td:nth-child(n + 3) {
+    grid-row: 2;
+  }
+  .dataTable[data-kind="leaderboard"] td:nth-child(n + 3) small {
+    display: block;
+    margin: 4px 0 0;
+  }
+  .dataTable[data-kind="referrals"] tr,
+  .dataTable[data-kind="claims"] tr {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .dataTable[data-kind="referrals"] td:first-child,
+  .dataTable[data-kind="claims"] td:first-child {
+    grid-column: 1 / -1;
+  }
+  .dataTable[data-kind="claims"] .transactionCell {
+    grid-column: 1 / -1;
+  }
+  .transactionLink {
+    min-height: 44px;
+  }
+  .dataTable[data-kind="referrals"] td:first-child {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+  .dataTable[data-kind="referrals"] td:first-child .validity {
+    margin: 0;
+    font-size: 10px;
+  }
+  .pagination {
+    padding: 12px 14px;
+    font-size: 11px;
+    gap: 5px;
+  }
+  .pagination > div {
+    gap: 2px;
+  }
+  .profileSummary {
+    padding: 24px 18px;
+  }
+  .profileSummary > strong {
+    margin-left: 0;
+  }
+  .profileSummary a {
+    width: 100%;
+    justify-content: center;
+  }
+  .dialogDescription {
+    font-size: var(--mobile-text-body);
+  }
+}
+@media (width < 360px) {
+  .workspace {
+    --reward-page-gutter: 12px;
+  }
+  .balanceStats dd {
+    font-size: 14px;
+  }
+}
+
+.pageGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  gap: 20px;
+  align-items: start;
+}
+.mainColumn,
+.accountPanels,
+.sidebarFallback {
+  display: grid;
+  gap: var(--layout-card-gap);
+  min-width: 0;
+}
+.mainColumn {
+  grid-template-columns: minmax(0, 1fr);
+}
+.sidebar {
+  min-width: 0;
+}
+.claimDock {
+  position: fixed;
+  top: var(--reward-header-height, 96px);
+  left: var(--reward-dock-left, 0px);
+  width: var(--reward-dock-width, 100%);
+  z-index: 15;
+  height: 68px;
+  pointer-events: none;
+}
+.claimDockBody {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 68px;
+  padding: 10px var(--reward-page-gutter);
+  border-bottom: 1px solid var(--border);
+  background: var(--background);
+  color: var(--foreground);
+  opacity: 0;
+  transform: translateY(-8px);
+  transition:
+    opacity var(--motion-panel-enter) var(--ease-ui),
+    transform var(--motion-panel-enter) var(--ease-ui);
+}
+.claimDock[data-visible] {
+  pointer-events: auto;
+}
+.claimDock[data-visible] .claimDockBody {
+  opacity: 1;
+  transform: translateY(0);
+}
+.claimDockBalance {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  min-width: 0;
+}
+.claimDockBalance > span {
+  font-size: 13px;
+  color: var(--muted-foreground);
+}
+.claimDockBalance strong {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 20px;
+}
+.claimDockBalance small {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.claimDockAction {
+  margin-left: auto;
+}
+.claimDock[data-motion="false"] .claimDockBody {
+  transition: none;
+  transform: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .claimDockBody {
+    transition: none;
+    transform: none;
+  }
+}
+.stickySentinel {
+  height: 1px;
+  margin-bottom: -1px;
+  pointer-events: none;
+}
+.mobileRewards {
+  display: none;
+  margin-bottom: 18px;
+  position: sticky;
+  top: var(--reward-header-height, 96px);
+  z-index: 10;
+  padding-block: 8px;
+}
+.mobileRewards[data-stuck] {
+  margin-inline: calc(-1 * var(--reward-page-gutter));
+  padding-inline: var(--reward-page-gutter);
+  background: var(--background);
+  border-bottom: 1px solid var(--border);
+}
+.mobileRewards[data-stuck] .rewardsTrigger {
+  border-radius: 0;
+  border-color: transparent;
+  background: var(--background);
+}
+.rewardsTrigger {
+  display: flex;
+  width: 100%;
+  min-height: 52px;
+  gap: 10px;
+  justify-content: flex-start;
+}
+.rewardsTrigger > span {
+  flex: 1;
+  text-align: left;
+}
+.rewardsTrigger strong {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  white-space: nowrap;
+}
+.rewardsTrigger small {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  font-weight: 400;
+}
+.panelAccounts {
+  width: 100%;
+  max-width: 960px;
+  margin-inline: auto;
+  padding: 0 14px 14px;
+}
+.panelAccounts .claimButton {
+  display: flex;
+  width: min(100%, 280px);
+  min-width: 0;
+  min-height: 48px;
+  margin-inline: auto;
+}
+.rewardsPanel {
+  width: min(390px, calc(100vw - 24px));
+  max-height: min(760px, var(--available-height, 90dvh));
+}
+@media (48rem <= width < 80rem) {
+  .panelAccounts .accountPanels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  .panelAccounts .balanceCard {
+    grid-row: span 2;
+  }
+  .panelAccounts .inviteCard,
+  .panelAccounts .activityCard {
+    grid-column: 2;
+  }
+}
+.balanceStats > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 14px;
+}
+.balanceStats dt {
+  margin: 0;
+}
+.claimButton {
+  min-width: 154px;
+  max-width: 100%;
+  padding-inline: 22px;
+  margin-top: 20px;
+}
+.balanceCard,
+.inviteCard,
+.activityCard {
+  padding: 22px;
+}
+.cardHeading h2,
+.inviteCard h2 {
+  font-family: var(--font-title), var(--font-sans), sans-serif;
+}
+.balance {
+  font-size: 34px;
+}
+.activityStats {
+  display: grid;
+  gap: 17px;
+  margin: 20px 0;
+}
+.activityStats > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.activityStats dt {
+  font-size: 12px;
+  color: var(--muted-foreground);
+}
+.activityStats dd {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.activityStats dd small {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  font-weight: 400;
+  margin-left: 4px;
+}
+.activityLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 20px;
+  padding-top: 17px;
+  border-top: 1px solid var(--border);
+}
+.activityLinks a {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--primary);
+  font-size: 12px;
+  font-weight: 600;
+  min-height: 28px;
+}
+.activityLinks a:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.dataTable th,
+.dataTable td {
+  padding-inline: 14px;
+}
+.dataTable [data-animated-number] {
+  white-space: nowrap;
+}
+.person strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 130px;
+  white-space: nowrap;
+}
+@media (width < 1280px) {
+  .pageGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sidebar {
+    display: none;
+  }
+  .mobileRewards {
+    display: block;
+  }
+}
+@media (width < 48rem) {
+  .rewardsPanel {
+    width: 100%;
+    max-height: 90dvh;
+  }
+  .rewardsTrigger {
+    font-size: var(--mobile-text-control);
+    padding-inline: 14px;
+  }
+  .rewardsTrigger > svg:first-child {
+    flex-shrink: 0;
+  }
+  .rewardsTrigger strong {
+    font-size: 14px;
+  }
+  .tabs button {
+    min-height: 44px;
+  }
+  .balanceStats dd {
+    font-size: 14px;
+  }
+  .connectState {
+    min-height: auto;
+  }
+  .dataTable td {
+    padding-inline: 0;
+  }
+  .activityLinks a {
+    min-height: 44px;
+  }
+}
+@media (width < 360px) {
+  .rewardsTrigger {
+    gap: 7px;
+    padding-inline: 10px;
+  }
+  .rewardsTrigger small {
+    display: none;
+  }
+}

@@ -1,0 +1,66 @@
+.card {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--card);
+  color: var(--card-foreground);
+}
+.card h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+.link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 32px;
+  border-radius: var(--radius-compact-item);
+  color: inherit;
+  text-decoration: none;
+  transition: color var(--motion-fast) var(--ease-ui);
+}
+.link:hover {
+  color: var(--primary);
+}
+.link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+.arrow {
+  color: var(--muted-foreground);
+  transition:
+    color var(--motion-fast) var(--ease-ui),
+    transform var(--motion-fast) var(--ease-ui);
+}
+.link:hover .arrow,
+.link:focus-visible .arrow {
+  transform: translate(2px, -2px);
+  color: var(--primary);
+}
+.card p {
+  margin: 10px 0 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+@media (width < 48rem) {
+  .card p {
+    font-size: var(--mobile-text-body);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .link,
+  .arrow {
+    transition: none;
+  }
+  .link:hover .arrow,
+  .link:focus-visible .arrow {
+    transform: none;
+  }
+}

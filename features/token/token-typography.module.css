@@ -1,0 +1,17 @@
+@media (width < 48rem) {
+  .body {
+    font-size: var(--mobile-text-body);
+  }
+
+  .control {
+    font-size: var(--mobile-text-control);
+  }
+
+  .secondary {
+    font-size: var(--mobile-text-secondary);
+  }
+
+  .meta {
+    font-size: var(--mobile-text-meta);
+  }
+}

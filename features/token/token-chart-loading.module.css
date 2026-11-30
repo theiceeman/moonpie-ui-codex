@@ -1,0 +1,60 @@
+.plot {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  padding: 22px 18px 16px;
+}
+.grid {
+  position: absolute;
+  inset: 22px 18px 52px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px;
+  gap: 18px;
+  align-items: center;
+}
+.row > span {
+  height: 1px;
+  background: var(--border);
+  opacity: 0.65;
+}
+.row > div {
+  height: 11px;
+  border-radius: 999px;
+}
+.wave {
+  position: absolute;
+  inset: 28px 80px 43px 18px;
+  width: calc(100% - 98px);
+  height: calc(100% - 71px);
+  color: var(--muted-foreground);
+}
+.wave[data-animated] {
+  animation: wave-breathe 1800ms ease-in-out infinite alternate;
+}
+.ticks {
+  position: absolute;
+  inset: auto 80px 15px 18px;
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+}
+.ticks > div {
+  width: 32px;
+  height: 10px;
+  border-radius: 999px;
+}
+@keyframes wave-breathe {
+  to {
+    opacity: 0.45;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wave[data-animated] {
+    animation: none;
+  }
+}

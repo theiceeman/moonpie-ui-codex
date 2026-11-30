@@ -1,0 +1,71 @@
+.button {
+  position: fixed;
+  z-index: 40;
+  right: 24px;
+  bottom: max(24px, env(safe-area-inset-bottom));
+  display: inline-flex;
+  min-height: 46px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 11px 16px;
+  border: 1px solid var(--border, #38352d);
+  border-radius: 999px;
+  background: var(--card, #151414);
+  color: var(--foreground, #f5eee5);
+  box-shadow: 0 4px 18px #0000001a;
+  font-family: var(--font-sans), sans-serif;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: grab;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  transition:
+    border-color 160ms ease,
+    background-color 160ms ease;
+}
+
+.button:hover,
+.button[data-popup-open] {
+  border-color: var(--primary);
+}
+
+.button[data-dragging] {
+  cursor: grabbing;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+
+.icon {
+  flex-shrink: 0;
+  color: var(--primary);
+  pointer-events: none;
+}
+
+.instructions {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (width < 1024px) {
+  .button {
+    right: 16px;
+    bottom: calc(5rem + env(safe-area-inset-bottom) + 16px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button {
+    transition: none;
+  }
+}

@@ -1,0 +1,131 @@
+.popup {
+  --select-motion-scale: 1;
+  --select-item-radius: var(--radius-compact-item, 6px);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-compact, 12px);
+  background: var(--popover);
+  color: var(--popover-foreground);
+  box-shadow: 0 12px 36px color-mix(in srgb, var(--foreground) 8%, transparent);
+  opacity: 1;
+  filter: blur(0);
+  transform: translateY(0);
+  transition:
+    opacity calc(var(--motion-panel-enter, 300ms) * var(--select-motion-scale))
+    var(--ease-ui),
+    transform
+    calc(var(--motion-panel-enter, 300ms) * var(--select-motion-scale))
+    var(--ease-ui),
+    filter calc(var(--motion-panel-enter, 300ms) * var(--select-motion-scale))
+    var(--ease-ui);
+}
+
+.popup[data-density="comfortable"] {
+  --select-item-radius: var(--radius-menu-item, 8px);
+  border-radius: var(--radius-menu, 16px);
+}
+
+.popup[data-starting-style],
+.popup[data-ending-style] {
+  opacity: 0;
+  filter: blur(calc(2px * var(--select-motion-scale)));
+  transform: translateY(calc(4px * var(--select-motion-scale)));
+}
+
+.popup[data-ending-style] {
+  transition-duration: calc(
+    var(--motion-panel-exit, 220ms) *
+    var(--select-motion-scale)
+  );
+}
+
+.item {
+  border-radius: var(--select-item-radius, var(--radius-compact-item, 6px));
+  transition:
+    background-color var(--motion-fast) ease,
+    color var(--motion-fast) ease;
+}
+
+.item:not([data-disabled]):is(:hover, [data-highlighted]) {
+  background: var(--control-hover-bg, var(--accent));
+  color: var(--control-hover-color, var(--accent-foreground));
+}
+
+.itemText {
+  flex: 1;
+  min-width: 0;
+  padding-inline-end: 26px;
+}
+
+.indicator {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--primary);
+  transform: translateY(-50%);
+}
+
+.scrollArrow {
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 24px;
+  cursor: default;
+}
+
+.scrollArrow::before {
+  position: absolute;
+  inset-inline: 0;
+  height: 200%;
+  content: "";
+  pointer-events: none;
+}
+
+.scrollUp {
+  top: 0;
+}
+
+.scrollUp::before {
+  top: 0;
+  background: linear-gradient(to bottom, var(--popover) 50%, transparent);
+}
+
+.scrollDown {
+  bottom: 0;
+}
+
+.scrollDown::before {
+  bottom: 0;
+  background: linear-gradient(to top, var(--popover) 50%, transparent);
+}
+
+.popup[data-motion-disabled] {
+  --select-motion-scale: 0;
+}
+
+@media (width < 48rem) {
+  .trigger[data-launchpad-ui],
+  .popup[data-launchpad-ui] .item,
+  [class~="launchpad-shell"] .label,
+  [data-launchpad-ui] .label {
+    font-size: var(--mobile-text-control);
+  }
+
+  .popup[data-launchpad-ui] .item {
+    min-height: 44px;
+  }
+
+  .popup[data-launchpad-ui] .groupLabel {
+    font-size: var(--mobile-text-meta);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popup {
+    --select-motion-scale: 0;
+  }
+}

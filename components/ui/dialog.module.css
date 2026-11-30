@@ -1,0 +1,170 @@
+.backdrop[data-slot="dialog-backdrop"] {
+  --dialog-motion-scale: 1;
+  opacity: 1;
+  transition: opacity
+    calc(var(--motion-panel-enter) * var(--dialog-motion-scale)) ease;
+}
+
+.backdrop[data-slot="dialog-backdrop"][data-starting-style],
+.backdrop[data-slot="dialog-backdrop"][data-ending-style] {
+  opacity: 0;
+}
+
+.popup[data-slot="dialog-popup"] {
+  --dialog-motion-scale: 1;
+  top: 50%;
+  left: 50%;
+  max-height: calc(100dvh - 2rem);
+  opacity: 1;
+  filter: blur(0);
+  transform: translate(-50%, -50%);
+  transition:
+    opacity calc(var(--motion-panel-enter) * var(--dialog-motion-scale)) ease,
+    filter calc(var(--motion-panel-enter) * var(--dialog-motion-scale)) ease,
+    transform calc(var(--motion-panel-enter) * var(--dialog-motion-scale))
+    var(--ease-ui);
+}
+
+.popup[data-slot="dialog-popup"][data-starting-style],
+.popup[data-slot="dialog-popup"][data-ending-style] {
+  opacity: 0;
+  filter: blur(calc(3px * var(--dialog-motion-scale)));
+  transform: translate(-50%, calc(-50% + 12px));
+}
+
+.popup[data-slot="dialog-popup"][data-launchpad-dialog] {
+  border-radius: var(--radius-panel);
+}
+
+.popup[data-slot="dialog-popup"][data-ending-style],
+.backdrop[data-slot="dialog-backdrop"][data-ending-style] {
+  transition-duration: calc(
+    var(--motion-panel-exit) *
+    var(--dialog-motion-scale)
+  );
+}
+
+@media (width < 48rem) {
+  .popup[data-launchpad-ui],
+  .popup[data-launchpad-ui] [data-slot="dialog-description"] {
+    font-size: var(--mobile-text-body);
+  }
+
+  .popup[data-slot="dialog-popup"][data-mobile-sheet] {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-width: none;
+    max-height: min(90dvh, calc(100dvh - env(safe-area-inset-top) - 12px));
+    border-bottom: 0;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    translate: none;
+    transform: translateY(0);
+    transition:
+      opacity calc(var(--motion-sheet-enter) * var(--dialog-motion-scale)) ease,
+      filter calc(var(--motion-sheet-enter) * var(--dialog-motion-scale)) ease,
+      transform calc(var(--motion-sheet-enter) * var(--dialog-motion-scale))
+      var(--ease-ui);
+  }
+
+  .popup[data-slot="dialog-popup"][data-mobile-sheet][data-starting-style] {
+    opacity: 0;
+    filter: blur(calc(4px * var(--dialog-motion-scale)));
+    transform: translateY(64px);
+  }
+
+  .popup[data-slot="dialog-popup"][data-mobile-sheet][data-ending-style] {
+    opacity: 0;
+    filter: blur(calc(3px * var(--dialog-motion-scale)));
+    transform: translateY(40px);
+    transition-duration: calc(
+      var(--motion-panel-exit) *
+      var(--dialog-motion-scale)
+    );
+  }
+}
+
+@media (48rem <= width < 64rem) {
+  .popup[data-slot="dialog-popup"][data-mobile-sheet][data-sheet-breakpoint="1024"] {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-width: none;
+    max-height: min(90dvh, calc(100dvh - env(safe-area-inset-top) - 12px));
+    border-bottom: 0;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    translate: none;
+    transform: translateY(0);
+    transition:
+      opacity calc(var(--motion-sheet-enter) * var(--dialog-motion-scale)) ease,
+      filter calc(var(--motion-sheet-enter) * var(--dialog-motion-scale)) ease,
+      transform calc(var(--motion-sheet-enter) * var(--dialog-motion-scale))
+      var(--ease-ui);
+  }
+
+  .popup[data-slot="dialog-popup"][data-mobile-sheet][data-sheet-breakpoint="1024"][data-starting-style] {
+    opacity: 0;
+    filter: blur(calc(4px * var(--dialog-motion-scale)));
+    transform: translateY(64px);
+  }
+
+  .popup[data-slot="dialog-popup"][data-mobile-sheet][data-sheet-breakpoint="1024"][data-ending-style] {
+    opacity: 0;
+    filter: blur(calc(3px * var(--dialog-motion-scale)));
+    transform: translateY(40px);
+    transition-duration: calc(
+      var(--motion-panel-exit) *
+      var(--dialog-motion-scale)
+    );
+  }
+}
+
+@media (48rem <= width < 80rem) {
+  .popup[data-slot="dialog-popup"][data-mobile-sheet][data-sheet-breakpoint="1280"] {
+    top: auto;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    max-width: none;
+    max-height: min(90dvh, calc(100dvh - env(safe-area-inset-top) - 12px));
+    border-bottom: 0;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+    translate: none;
+    transform: translateY(0);
+    transition:
+      opacity calc(var(--motion-sheet-enter) * var(--dialog-motion-scale)) ease,
+      filter calc(var(--motion-sheet-enter) * var(--dialog-motion-scale)) ease,
+      transform calc(var(--motion-sheet-enter) * var(--dialog-motion-scale))
+      var(--ease-ui);
+  }
+
+  .popup[data-slot="dialog-popup"][data-mobile-sheet][data-sheet-breakpoint="1280"][data-starting-style] {
+    opacity: 0;
+    filter: blur(calc(4px * var(--dialog-motion-scale)));
+    transform: translateY(64px);
+  }
+
+  .popup[data-slot="dialog-popup"][data-mobile-sheet][data-sheet-breakpoint="1280"][data-ending-style] {
+    opacity: 0;
+    filter: blur(calc(3px * var(--dialog-motion-scale)));
+    transform: translateY(40px);
+    transition-duration: calc(
+      var(--motion-panel-exit) *
+      var(--dialog-motion-scale)
+    );
+  }
+}
+
+.popup[data-slot="dialog-popup"][data-motion-disabled],
+.backdrop[data-slot="dialog-backdrop"][data-motion-disabled] {
+  --dialog-motion-scale: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popup[data-slot="dialog-popup"],
+  .backdrop[data-slot="dialog-backdrop"] {
+    --dialog-motion-scale: 0;
+  }
+}

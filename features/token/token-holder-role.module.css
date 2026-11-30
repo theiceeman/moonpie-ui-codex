@@ -1,0 +1,14 @@
+.avatar {
+  --holder-role-color: var(--success-text);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  border: 1px solid
+    color-mix(in srgb, var(--holder-role-color) 25%, transparent);
+  border-radius: 10px;
+  color: var(--holder-role-color);
+  background: color-mix(in srgb, var(--holder-role-color) 12%, var(--card));
+}
+.avatar[data-kind="dev"] {
+  --holder-role-color: var(--primary);
+}

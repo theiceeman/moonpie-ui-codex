@@ -1,0 +1,32 @@
+.root {
+  position: relative;
+  font-variant-numeric: normal;
+  letter-spacing: normal;
+}
+.readout {
+  top: 0;
+  left: 0;
+}
+.digit {
+  position: relative;
+  display: inline-block;
+  vertical-align: baseline;
+  font-variant-numeric: tabular-nums;
+}
+.digit[data-changing] {
+  clip-path: inset(0);
+}
+.current {
+  display: block;
+}
+.outgoing {
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.digit[data-changing] .outgoing {
+  visibility: visible;
+}

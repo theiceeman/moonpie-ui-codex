@@ -1,0 +1,184 @@
+.card {
+  min-width: 0;
+  padding: 20px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel, 24px);
+  background: var(--card);
+  color: var(--card-foreground);
+}
+
+.heading {
+  margin: 0 0 16px;
+  font-family: var(--font-heading);
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.25;
+}
+
+.balance {
+  display: grid;
+  gap: 6px;
+}
+.loading {
+  display: grid;
+  gap: 12px;
+  min-height: 84px;
+}
+.loadingValue {
+  width: min(100%, 160px);
+  height: 30px;
+  border-radius: 10px;
+}
+.loadingQuantity {
+  width: min(100%, 110px);
+  height: 14px;
+  border-radius: 999px;
+}
+.loadingComparison {
+  width: min(100%, 140px);
+  height: 18px;
+  border-radius: 999px;
+}
+
+.value {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+
+.quantity,
+.support {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.comparison {
+  display: grid;
+  gap: 6px;
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+.comparisonHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.pnlLabel {
+  color: var(--card-foreground);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.help {
+  display: flex;
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  padding: 0;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+}
+
+.help:hover {
+  color: var(--control-hover-color);
+  background: var(--control-hover-bg);
+}
+
+.help:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.pnl {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  margin: 0;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  color: var(--card-foreground);
+}
+
+.pnlValue {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+.pnl[data-direction="positive"] {
+  color: var(--success-text);
+}
+.pnl[data-direction="negative"] {
+  color: var(--loss-text);
+}
+
+.percentage {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.pnlCaption {
+  margin: 0;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.state {
+  display: grid;
+  gap: 12px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.state > p {
+  margin: 0;
+}
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding-block: 8px;
+  color: var(--muted-foreground);
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.empty > svg {
+  color: var(--primary);
+}
+.empty p {
+  margin: 0;
+}
+
+@media (width < 48rem) {
+  .state {
+    font-size: var(--mobile-text-body, 15px);
+  }
+  .quantity,
+  .support,
+  .pnlCaption {
+    font-size: var(--mobile-text-secondary, 13px);
+  }
+  .pnlLabel,
+  .percentage {
+    font-size: var(--mobile-text-control, 14px);
+  }
+}

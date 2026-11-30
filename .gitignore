@@ -1,0 +1,15 @@
+/node_modules/
+/.next/
+/out/
+/output/
+/tmp/
+/docs/
+/coverage/
+.env*
+!.env.example
+*.tsbuildinfo
+next-env.d.ts
+.netlify/
+.vercel/
+npm-debug.log*
+/AGENTS.md

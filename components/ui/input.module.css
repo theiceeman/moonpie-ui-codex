@@ -1,0 +1,108 @@
+.modal {
+  min-height: 44px;
+  padding: 12px 14px;
+  border: 1px solid
+    color-mix(in srgb, var(--popover-foreground) 18%, var(--border));
+  border-radius: 16px;
+  background: var(--background);
+  color: var(--popover-foreground);
+  font-size: 14px;
+}
+
+.surface {
+  --field-focus-color: var(--primary);
+  outline: none;
+  transition:
+    border-color var(--motion-fast) var(--ease-ui),
+    box-shadow var(--motion-fast) var(--ease-ui);
+}
+
+.surface:where(:not(:disabled, [aria-disabled="true"])):hover {
+  border-color: color-mix(in srgb, var(--field-focus-color) 50%, var(--border));
+}
+
+.surface:focus-within {
+  border-color: var(--field-focus-color);
+  outline: none;
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--card-foreground) 8%, transparent),
+    0 0 12px color-mix(in srgb, var(--field-focus-color) 4%, transparent);
+}
+
+.surface[aria-invalid="true"],
+.surface:has(input[aria-invalid="true"], textarea[aria-invalid="true"]) {
+  --field-focus-color: var(--destructive);
+  border-color: var(--field-focus-color);
+}
+
+.group
+  :where(
+    input:not(
+        [type="checkbox"],
+        [type="radio"],
+        [type="range"],
+        [type="file"],
+        [type="color"]
+      ),
+    textarea
+  ) {
+  border: 0;
+  background: transparent;
+  outline: none;
+  box-shadow: none;
+}
+
+.group
+  :where(
+    input:not(
+        [type="checkbox"],
+        [type="radio"],
+        [type="range"],
+        [type="file"],
+        [type="color"]
+      ),
+    textarea
+  ):focus {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+}
+
+.surface[data-motion-disabled] {
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .surface {
+    transition: none;
+  }
+}
+
+@media (width < 48rem) {
+  :is([class~="launchpad-shell"], [data-launchpad-ui])
+    .surface[data-slot="input"],
+  :is([class~="launchpad-shell"], [data-launchpad-ui])
+    .surface[data-slot="textarea"],
+  :is([class~="launchpad-shell"], [data-launchpad-ui])
+    .group[data-slot="input-surface"]
+    :where(
+      input:not(
+          [type="checkbox"],
+          [type="radio"],
+          [type="range"],
+          [type="file"],
+          [type="color"]
+        ),
+      textarea
+    ) {
+    font-size: var(--mobile-text-input);
+  }
+}
+
+@media (forced-colors: active) {
+  .surface:focus-within {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    box-shadow: none;
+  }
+}

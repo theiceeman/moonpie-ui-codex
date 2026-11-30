@@ -1,0 +1,103 @@
+.chart {
+  display: block;
+  flex-shrink: 0;
+  width: 100px;
+  height: 32px;
+  color: var(--muted-foreground);
+  pointer-events: none;
+  user-select: none;
+  transition: color 320ms ease;
+}
+
+.chart[data-direction="up"] {
+  color: var(--success-text, var(--success));
+}
+
+.chart[data-direction="down"] {
+  color: color-mix(in srgb, var(--destructive) 82%, var(--card-foreground));
+}
+
+.overlay {
+  position: absolute;
+  z-index: 1;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  width: auto;
+  height: 48px;
+  overflow: hidden;
+  border-radius: inherit;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in srgb, var(--card) 82%, transparent) 35%,
+    color-mix(in srgb, var(--card) 96%, transparent) 100%
+  );
+  backdrop-filter: blur(3px);
+  /* Feather the backdrop blur as well as its tint, inside the image clip. */
+  mask-image: linear-gradient(to bottom, transparent 0%, black 45%, black 100%);
+  visibility: hidden;
+  opacity: 0;
+  filter: blur(3px);
+  transition:
+    opacity 320ms ease,
+    filter 320ms ease,
+    color 320ms ease,
+    visibility 0s linear 320ms;
+}
+
+[data-token-card]:hover .overlay,
+[data-token-card]:focus-within .overlay {
+  visibility: visible;
+  opacity: 1;
+  filter: blur(0);
+  transition-delay: 0s;
+}
+
+.wide {
+  width: 100%;
+}
+
+.plot {
+  width: 100%;
+  height: 32px;
+}
+
+.overlay .plot {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  height: 40px;
+}
+
+.empty {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1;
+}
+
+.chart[data-updates="false"] {
+  transition: none;
+}
+
+.overlay[data-updates="false"] {
+  filter: none;
+  transition: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chart {
+    transition: none;
+  }
+
+  .overlay {
+    filter: none;
+    transition: none;
+  }
+}

@@ -1,0 +1,116 @@
+.bar {
+  position: fixed;
+  z-index: 50;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 2px;
+  min-width: 0;
+  border-top: 1px solid var(--border);
+  background: var(--background);
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    transform 280ms var(--ease-ui),
+    opacity 220ms ease;
+}
+
+.bar[data-visible="false"] {
+  opacity: 0;
+  transform: translateY(calc(100% + 20px));
+  pointer-events: none;
+}
+
+.default {
+  min-height: calc(68px + env(safe-area-inset-bottom));
+  padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
+}
+
+.compact {
+  min-height: 68px;
+  padding: 8px;
+}
+
+.item {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  text-decoration: none;
+  transition:
+    background-color 240ms ease,
+    color 240ms ease;
+}
+
+.item:hover,
+.item[data-active="true"] {
+  background: color-mix(in srgb, var(--primary) 18%, var(--card));
+  color: var(--primary);
+}
+
+.item:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+[data-theme="light"] .item:is(:hover, [data-active="true"]) {
+  color: color-mix(in srgb, var(--primary) 85%, black);
+}
+
+.label {
+  max-width: 0;
+  margin-left: 0;
+  overflow: hidden;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0;
+  transition:
+    max-width 260ms var(--ease-ui),
+    margin-left 260ms var(--ease-ui),
+    opacity 200ms ease;
+}
+
+.item[data-active="true"] .label {
+  max-width: 78px;
+  margin-left: 6px;
+  opacity: 1;
+}
+
+.bar[data-motion="false"],
+.bar[data-motion="false"] .item,
+.bar[data-motion="false"] .label {
+  transition: none;
+}
+
+@media (width < 360px) {
+  .default {
+    padding-right: 6px;
+    padding-left: 6px;
+  }
+  .item[data-active="true"] .label {
+    max-width: 64px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .item,
+  .label,
+  .bar {
+    transition: none;
+  }
+}

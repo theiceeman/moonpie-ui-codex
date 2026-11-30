@@ -1,0 +1,19 @@
+@media (width < 48rem) {
+  :is([class~="launchpad-shell"], [data-launchpad-ui])
+    .field
+    :is(label, legend),
+  :is([class~="launchpad-shell"], [data-launchpad-ui]) .field .control,
+  :is([class~="launchpad-shell"], [data-launchpad-ui]) .field .choice {
+    font-size: var(--mobile-text-control);
+  }
+
+  :is([class~="launchpad-shell"], [data-launchpad-ui]) .field p,
+  :is([class~="launchpad-shell"], [data-launchpad-ui]) .field .secondary {
+    font-size: var(--mobile-text-secondary);
+  }
+
+  :is([class~="launchpad-shell"], [data-launchpad-ui]) .field .choice {
+    min-height: 44px;
+    align-items: center;
+  }
+}
