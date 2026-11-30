@@ -40,13 +40,14 @@ export type RestoredLaunchDraft = {
   values: LaunchFormInput;
   unitDrafts: LaunchUnitDrafts;
 };
+type CapturedLaunchDraft = { draft: StoredLaunchDraft; image?: File };
 
 const databaseName = "MoonPie-launch-drafts";
 // Presence with an undefined value is an intentional cleared draft. Keep this
 // tombstone while its IndexedDB deletion waits behind earlier writes.
-const memory = new Map<LaunchDraftMode, RestoredLaunchDraft | undefined>();
-const queues = new Map<LaunchDraftMode, Promise<unknown>>();
-const revisions = new Map<LaunchDraftMode, number>();
+const memory = new Map<string, RestoredLaunchDraft | undefined>();
+const queues = new Map<string, Promise<unknown>>();
+const revisions = new Map<string, number>();
 const imageRevisions = new WeakMap<File, string>();
 let database: Promise<IDBDatabase> | undefined;
 
@@ -169,7 +170,7 @@ export function parseStoredLaunchDraft(
 export function captureLaunchDraft(
   values: unknown,
   unitDrafts: LaunchUnitDrafts = {},
-): { draft: StoredLaunchDraft; image?: File } | undefined {
+): CapturedLaunchDraft | undefined {
   if (!record(values)) return undefined;
   const image = values.image;
   if (image != null && !tokenImageSchema.safeParse(image).success)
@@ -311,41 +312,60 @@ function requested<T>(request: IDBRequest<T>) {
       reject(request.error ?? new Error("Draft read failed."));
   });
 }
-function enqueue(mode: LaunchDraftMode, action: () => Promise<void>) {
-  const next = (queues.get(mode) ?? Promise.resolve())
-    .catch(() => {})
-    .then(action);
-  queues.set(mode, next);
+/** The legacy Demo slots stay unchanged; real environment drafts never read them. */
+export function launchDraftStorageKey(
+  mode: LaunchDraftMode,
+  namespace?: string,
+) {
+  if (namespace === undefined) return mode;
+  if (
+    !namespace ||
+    namespace.length > 768 ||
+    Array.from(namespace).some((character) => character.charCodeAt(0) < 32)
+  )
+    throw new Error("Invalid launch draft namespace.");
+  return `execution:v1:${namespace}:${mode}`;
+}
+
+function enqueue(keys: string[], action: () => Promise<void>) {
+  const next = Promise.allSettled(keys.map((key) => queues.get(key))).then(
+    action,
+  );
+  for (const key of keys) queues.set(key, next);
   void next
     .finally(() => {
-      if (queues.get(mode) === next) queues.delete(mode);
+      for (const key of keys) {
+        if (queues.get(key) === next) queues.delete(key);
+      }
     })
     .catch(() => {});
   return next;
 }
 
-export function memoryLaunchDraft(mode: LaunchDraftMode) {
-  return memory.get(mode);
+export function memoryLaunchDraft(mode: LaunchDraftMode, namespace?: string) {
+  return memory.get(launchDraftStorageKey(mode, namespace));
 }
 
 export async function loadLaunchDraft(
   mode: LaunchDraftMode,
+  namespace?: string,
 ): Promise<RestoredLaunchDraft | undefined> {
-  if (memory.has(mode)) return memory.get(mode);
-  const revision = revisions.get(mode) ?? 0;
+  const key = launchDraftStorageKey(mode, namespace);
+  if (memory.has(key)) return memory.get(key);
+  const revision = revisions.get(key) ?? 0;
   const db = await openDatabase();
   const tx = db.transaction(["drafts", "images"], "readonly");
   const done = completed(tx);
   const [raw, image] = await Promise.all([
-    requested(tx.objectStore("drafts").get(mode)),
-    requested(tx.objectStore("images").get(mode)),
+    requested(tx.objectStore("drafts").get(key)),
+    requested(tx.objectStore("images").get(key)),
     done,
   ]);
   const parsed = parseStoredLaunchDraft(raw);
-  if (revision !== (revisions.get(mode) ?? 0)) return memory.get(mode);
+  if (revision !== (revisions.get(key) ?? 0)) return memory.get(key);
   if (!parsed || parsed.mode !== mode) return undefined;
   const restored = restoreLaunchDraft(parsed, image);
-  memory.set(mode, restored);
+  memory.set(key, restored);
   if (restored.values.image && parsed.image?.revision)
     imageRevisions.set(restored.values.image, parsed.image.revision);
   return restored;
@@ -372,45 +392,119 @@ function revisionFor(image: File) {
   return revision;
 }
 
+function withImageRevision(draft: StoredLaunchDraft, revision?: string) {
+  return revision && draft.image
+    ? { ...draft, image: { ...draft.image, revision } }
+    : draft;
+}
+
+export function matchesSavedLaunchDraft(
+  stored: unknown,
+  expected: StoredLaunchDraft,
+) {
+  const current = parseStoredLaunchDraft(stored);
+  return Boolean(
+    current && JSON.stringify(current) === JSON.stringify(expected),
+  );
+}
+
 export function saveLaunchDraft(
   draft: StoredLaunchDraft,
   image: File | undefined,
+  namespace?: string,
 ) {
-  if (isEmptyLaunchDraft(draft)) return clearLaunchDraft(draft.mode);
+  const key = launchDraftStorageKey(draft.mode, namespace);
+  if (isEmptyLaunchDraft(draft)) return clearLaunchDraft(draft.mode, namespace);
+  return writeLaunchDraft(draft, image, key);
+}
+
+/** Consume the anonymous draft after a direct wallet connection. */
+export function adoptLaunchDraft(
+  draft: StoredLaunchDraft,
+  image: File | undefined,
+  fromNamespace: string,
+  toNamespace: string,
+) {
+  const source = launchDraftStorageKey(draft.mode, fromNamespace);
+  const target = launchDraftStorageKey(draft.mode, toNamespace);
+  if (source === target || isEmptyLaunchDraft(draft)) return Promise.resolve();
+  return writeLaunchDraft(draft, image, target, source);
+}
+
+function writeLaunchDraft(
+  draft: StoredLaunchDraft,
+  image: File | undefined,
+  key: string,
+  source?: string,
+) {
   const imageRevision = image ? revisionFor(image) : undefined;
-  const saved =
-    image && draft.image
-      ? { ...draft, image: { ...draft.image, revision: imageRevision } }
-      : draft;
-  revisions.set(draft.mode, (revisions.get(draft.mode) ?? 0) + 1);
-  memory.set(draft.mode, restoreLaunchDraft(saved, image));
-  return enqueue(draft.mode, async () => {
+  const saved = withImageRevision(draft, imageRevision);
+  revisions.set(key, (revisions.get(key) ?? 0) + 1);
+  memory.set(key, restoreLaunchDraft(saved, image));
+  if (source) {
+    revisions.set(source, (revisions.get(source) ?? 0) + 1);
+    memory.set(source, undefined);
+  }
+  return enqueue(source ? [key, source] : [key], async () => {
     const db = await openDatabase();
     const tx = db.transaction(["drafts", "images"], "readwrite");
     const done = completed(tx);
-    const current = tx.objectStore("drafts").get(draft.mode);
+    const current = tx.objectStore("drafts").get(key);
     current.onsuccess = () => {
       // Read/check/write are in one cross-tab-serialized transaction. A metadata
       // edit rewrites the Blob only if another tab replaced its image revision.
       if (draftImageNeedsWrite(current.result, imageRevision)) {
-        if (image) tx.objectStore("images").put(image, draft.mode);
-        else tx.objectStore("images").delete(draft.mode);
+        if (image) tx.objectStore("images").put(image, key);
+        else tx.objectStore("images").delete(key);
       }
-      tx.objectStore("drafts").put(saved, draft.mode);
+      tx.objectStore("drafts").put(saved, key);
+      if (source) {
+        tx.objectStore("drafts").delete(source);
+        tx.objectStore("images").delete(source);
+      }
     };
     await done;
   });
 }
 
-export function clearLaunchDraft(mode: LaunchDraftMode) {
-  revisions.set(mode, (revisions.get(mode) ?? 0) + 1);
-  memory.set(mode, undefined);
-  return enqueue(mode, async () => {
+export function clearLaunchDraft(
+  mode: LaunchDraftMode,
+  namespace?: string,
+  expected?: CapturedLaunchDraft,
+) {
+  const key = launchDraftStorageKey(mode, namespace);
+  const storedVersion = ({ draft, image }: CapturedLaunchDraft) =>
+    withImageRevision(draft, image && imageRevisions.get(image));
+  const target = expected && storedVersion(expected);
+  const cached = memory.get(key);
+  if (target && cached) {
+    const snapshot = captureLaunchDraft(cached.values, cached.unitDrafts);
+    if (snapshot && !matchesSavedLaunchDraft(storedVersion(snapshot), target))
+      return Promise.resolve();
+  }
+  const revision = (revisions.get(key) ?? 0) + 1;
+  revisions.set(key, revision);
+  memory.set(key, undefined);
+  return enqueue([key], async () => {
     const db = await openDatabase();
     const tx = db.transaction(["drafts", "images"], "readwrite");
     const done = completed(tx);
-    tx.objectStore("drafts").delete(mode);
-    tx.objectStore("images").delete(mode);
+    const drafts = tx.objectStore("drafts");
+    const remove = () => {
+      drafts.delete(key);
+      tx.objectStore("images").delete(key);
+    };
+    if (target) {
+      const current = drafts.get(key);
+      current.onsuccess = () => {
+        if (matchesSavedLaunchDraft(current.result, target)) remove();
+        else if (
+          current.result !== undefined &&
+          revisions.get(key) === revision
+        )
+          memory.delete(key);
+      };
+    } else remove();
     await done;
   });
 }

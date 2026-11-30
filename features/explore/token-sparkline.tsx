@@ -4,13 +4,14 @@ import { useId } from "react";
 import { Area, AreaChart, matchByDataKey, XAxis, YAxis } from "recharts";
 import { useAnimationPreferences } from "@/components/layout/animation-preferences";
 import { useLocale } from "@/components/layout/locale-provider";
+import { Skeleton } from "@/components/ui/skeleton";
 import { interpolateSparkline } from "./sparkline-animation";
 import {
   type SampleTokenPeriod,
   sampleTokenChange,
-  sampleTokenMovement,
   type TokenHistoryIdentity,
   tokenChangeDirection,
+  tokenDisplayMovement,
 } from "./token-history-demo";
 import styles from "./token-sparkline.module.css";
 
@@ -23,29 +24,50 @@ export default function TokenSparkline({
   overlay = false,
   wide = false,
   period = "24h",
+  marketLoading,
 }: {
   token: TokenHistoryIdentity;
   overlay?: boolean;
   wide?: boolean;
   period?: SampleTokenPeriod;
+  marketLoading?: boolean;
 }) {
   const { t } = useLocale();
   const { allowed } = useAnimationPreferences();
   const updates = allowed("updates");
-  const points = sampleTokenMovement(token);
+  const points = tokenDisplayMovement(token);
   const hasLine = points !== undefined && points.length >= 2;
-  const direction = tokenChangeDirection(sampleTokenChange(token, period));
+  const last = points?.at(-1);
+  const loading = Boolean(
+    token.testnet &&
+      !hasLine &&
+      (marketLoading || token.testnet.history?.status === "loading"),
+  );
+  const direction = tokenChangeDirection(
+    token.testnet && points && points.length > 1 && last
+      ? ((last.movement - points[0].movement) / points[0].movement) * 100
+      : sampleTokenChange(token, period),
+  );
   const gradientId = useId();
 
   return (
     <div
-      aria-label={t(hasLine ? "Sample token movement" : "Not enough history")}
+      aria-busy={loading || undefined}
+      aria-label={t(
+        token.testnet && hasLine
+          ? "Graph"
+          : hasLine
+            ? "Sample token movement"
+            : "Not enough history",
+      )}
       className={`${styles.chart}${overlay ? ` ${styles.overlay}` : ""}${wide ? ` ${styles.wide}` : ""}`}
       data-direction={direction}
       data-updates={updates}
       role="img"
     >
-      {hasLine ? (
+      {loading ? (
+        <Skeleton className="h-full w-full rounded-lg" />
+      ) : hasLine ? (
         <div aria-hidden="true" className={styles.plot}>
           <AreaChart
             accessibilityLayer={false}

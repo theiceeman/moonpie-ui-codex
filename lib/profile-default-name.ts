@@ -27,6 +27,18 @@ export function defaultProfileName(address: string): string | undefined {
   return nameFromSeed(address);
 }
 
+/** Undefined leaves storage alone. An empty string removes a saved custom name. */
+export function profileDisplayNameChange(
+  address: string,
+  input: string,
+  savedName?: string,
+): string | undefined {
+  const next = input.trim();
+  const saved = savedName?.trim();
+  if (saved) return next === saved ? undefined : next;
+  return !next || next === defaultProfileName(address) ? undefined : next;
+}
+
 /** Legacy public fixture owners remain opaque identities, not validated wallets. */
 export function defaultPublicCreatorName(address: string): string | undefined {
   if (!/^0x[\da-f]{8,40}$/i.test(address)) return undefined;

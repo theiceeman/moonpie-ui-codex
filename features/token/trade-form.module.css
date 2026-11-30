@@ -35,6 +35,16 @@
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
+.balance {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 18px;
+}
+.balanceSkeleton {
+  width: 5ch;
+  height: 0.85em;
+}
 .amountRow {
   display: flex;
   align-items: center;
@@ -294,6 +304,30 @@
   text-align: right;
 }
 
+.hashRow {
+  flex-wrap: wrap;
+  row-gap: 4px;
+}
+
+.hashLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--primary);
+  white-space: nowrap;
+}
+
+.hashLink:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.hashLink:focus-visible {
+  border-radius: 4px;
+  outline: 2px solid var(--ring);
+  outline-offset: 3px;
+}
+
 .actions {
   display: grid;
   gap: 10px;
@@ -337,24 +371,48 @@
   overflow-wrap: anywhere;
 }
 
-.quoteLine {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 6px 12px;
+.impactCard,
+.summary > .impactCard {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 10px 12px;
+  border-radius: var(--radius-compact);
+  background: color-mix(in srgb, var(--foreground) 5%, transparent);
   color: var(--muted-foreground);
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.5;
-  overflow-wrap: anywhere;
 }
 
-.quoteLine > span {
-  min-width: 0;
+.impactCard[data-impact="caution"] {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  color: color-mix(in srgb, var(--primary) 80%, var(--foreground));
 }
 
-.quoteLine > span:last-child {
-  margin-left: auto;
-  text-align: right;
+.impactCard[data-impact="high"] {
+  background: color-mix(in srgb, var(--loss-text) 10%, transparent);
+  color: var(--loss-text);
+}
+
+.impactCard dt,
+.impactCard dd,
+.impactCard strong {
+  color: inherit;
+}
+
+.impactCard dd,
+.impactCard strong {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.impactCard small,
+.impactCard .impactHint {
+  grid-column: 1 / -1;
+  font-size: 12px;
+  font-weight: 400;
+  text-align: start;
 }
 
 .pending {
@@ -422,7 +480,8 @@
   .summary dt,
   .notice,
   .error,
-  .quoteLine {
+  .impactCard,
+  .summary > .impactCard {
     font-size: var(--mobile-text-secondary);
   }
 }

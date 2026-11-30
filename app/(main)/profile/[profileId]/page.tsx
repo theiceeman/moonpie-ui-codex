@@ -8,15 +8,12 @@ import { findCreator } from "@/lib/record-identity";
 
 export async function generateMetadata({
   params,
-  searchParams,
 }: PageProps<"/profile/[profileId]">) {
-  const [{ profileId }, query] = await Promise.all([params, searchParams]);
+  const { profileId } = await params;
   const profile = findCreator(Tokens, profileId);
   const address =
     profile?.address ??
-    (query.preview === "local" && /^0x[0-9a-f]{40}$/i.test(profileId)
-      ? profileId
-      : undefined);
+    (/^0x[0-9a-f]{40}$/i.test(profileId) ? profileId : undefined);
   return {
     title: address
       ? `${accountDisplay(address).label} | MoonPie`
@@ -26,15 +23,10 @@ export async function generateMetadata({
 
 export default async function ProfilePage({
   params,
-  searchParams,
 }: PageProps<"/profile/[profileId]">) {
-  const [{ profileId }, query] = await Promise.all([params, searchParams]);
+  const { profileId } = await params;
   const profile = findCreator(Tokens, profileId);
-  if (
-    !profile &&
-    !(query.preview === "local" && /^0x[0-9a-f]{40}$/i.test(profileId))
-  )
-    notFound();
+  if (!profile && !/^0x[0-9a-f]{40}$/i.test(profileId)) notFound();
   return (
     <Suspense fallback={<ProfileLoading />}>
       <ProfileWorkspace

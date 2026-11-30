@@ -5,7 +5,7 @@ import {
   ArrowRightUp,
   Compass,
 } from "@solar-icons/react-perf/BoldDuotone";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useRef } from "react";
 import Link from "@/components/layout/navigation-link";
 import {
@@ -16,12 +16,16 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { SidebarProfileItem } from "@/constants/navigation";
+import {
+  SidebarProfileItem,
+  SidebarWishlistItem,
+} from "@/constants/navigation";
 import type { NavigationItem } from "@/constants/types";
 import { useLaunchpadDemo } from "@/features/demo/launchpad-demo-provider";
 import WalletControl from "@/features/wallet/wallet-control";
 import { useWallet } from "@/features/wallet/wallet-provider";
 import { accountDisplay } from "@/lib/account-display";
+import { profileTabFromQuery } from "@/lib/profile-tabs";
 import { creatorHref } from "@/lib/record-identity";
 import { cn } from "@/lib/utils";
 import Icon from "@/public/icons";
@@ -33,7 +37,9 @@ const itemClassName =
 
 export function NavMain({ items }: { items: NavigationItem[] }) {
   const navigation = items.flatMap((item) =>
-    item.path === "/reward" ? [item, SidebarProfileItem] : [item],
+    item.path === "/reward"
+      ? [item, SidebarProfileItem, SidebarWishlistItem]
+      : [item],
   );
   return (
     <SidebarGroup className="p-0">
@@ -42,6 +48,8 @@ export function NavMain({ items }: { items: NavigationItem[] }) {
           {navigation.map((item) =>
             item === SidebarProfileItem ? (
               <ProfileNavItem key={item.title} />
+            ) : item === SidebarWishlistItem ? (
+              <ProfileNavItem key={item.title} wishlist />
             ) : (
               <NavMainItem item={item} key={item.title} />
             ),
@@ -52,16 +60,21 @@ export function NavMain({ items }: { items: NavigationItem[] }) {
   );
 }
 
-function ProfileNavItem() {
+function ProfileNavItem({ wishlist = false }: { wishlist?: boolean }) {
   const { t } = useLocale();
   const path = usePathname();
+  const params = useSearchParams();
+  const label = wishlist ? "Wishlist" : "Profile";
+  const IconComponent = wishlist ? Icon.StarIcon : Icon.CreatorIcon;
   const wallet = useWallet();
   const demo = useLaunchpadDemo();
   const account = wallet.address ?? (demo.preview ? demo.account : undefined);
   const profileRef = useRef<HTMLElement | null>(null);
   const connectionIntent = useRef(false);
   const isActive = Boolean(
-    account && path.toLowerCase() === creatorHref(account).toLowerCase(),
+    account &&
+      path.toLowerCase() === creatorHref(account).toLowerCase() &&
+      wishlist === (profileTabFromQuery(params.get("tab")) === "wishlist"),
   );
   useEffect(() => {
     if (account && connectionIntent.current) {
@@ -71,14 +84,14 @@ function ProfileNavItem() {
   }, [account]);
   const content = (
     <>
-      <Icon.CreatorIcon
+      <IconComponent
         aria-hidden="true"
         className={cn("size-5 text-sidebar-foreground/70", {
           "text-primary": isActive,
         })}
       />
 
-      <SidebarLabel>{t("Profile")}</SidebarLabel>
+      <SidebarLabel>{t(label)}</SidebarLabel>
     </>
   );
 
@@ -87,7 +100,7 @@ function ProfileNavItem() {
       {account ? (
         <SidebarMenuButton
           className={itemClassName}
-          id="nav-main-button-profile"
+          id={wishlist ? "nav-main-button-wishlist" : "nav-main-button-profile"}
           isActive={isActive}
           ref={(node) => {
             profileRef.current = node;
@@ -95,11 +108,11 @@ function ProfileNavItem() {
           render={
             <Link
               aria-current={isActive ? "page" : undefined}
-              aria-label={t("Profile")}
-              href={accountDisplay(account).profileHref}
+              aria-label={t(label)}
+              href={`${accountDisplay(account).profileHref}${wishlist ? "&tab=wishlist" : ""}`}
             />
           }
-          tooltip={t("Profile")}
+          tooltip={t(label)}
         >
           {content}
         </SidebarMenuButton>
@@ -109,14 +122,18 @@ function ProfileNavItem() {
             itemClassName,
             "w-full justify-start gap-2.5 border-0 bg-transparent hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring",
           )}
-          disconnectedLabel={t("Profile")}
+          disconnectedLabel={t(label)}
           renderTrigger={
             <SidebarMenuButton
               className={cn(
                 itemClassName,
                 "justify-start bg-transparent hover:bg-sidebar-accent hover:text-sidebar-accent-foreground",
               )}
-              id="nav-main-button-profile"
+              id={
+                wishlist
+                  ? "nav-main-button-wishlist"
+                  : "nav-main-button-profile"
+              }
               onClick={() => {
                 connectionIntent.current = true;
               }}
@@ -125,7 +142,7 @@ function ProfileNavItem() {
                 // connection must not steal focus back to the sidebar.
                 connectionIntent.current = false;
               }}
-              tooltip={t("Profile")}
+              tooltip={t(label)}
             >
               {content}
             </SidebarMenuButton>
@@ -200,6 +217,11 @@ function NavMainItem({ item }: { item: NavigationItem }) {
           )
         ) : null}
         <SidebarLabel>{t(item.title)}</SidebarLabel>
+        {item.badge && (
+          <span className="ml-auto rounded-full bg-primary/15 px-2 py-0.5 font-medium text-[11px] text-primary group-data-[collapsible=icon]:hidden">
+            {t(item.badge)}
+          </span>
+        )}
         {item.opensNewTab && (
           <ArrowRightUp
             aria-hidden="true"

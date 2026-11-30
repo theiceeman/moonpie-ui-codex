@@ -1,3 +1,4 @@
+import { TESTNET_MARKETS } from "./testnet/config.ts";
 import type { TokenChain, TokenChainFilter } from "./token-chains.ts";
 
 // Public discovery's named chains are mainnets. Keep these address destinations
@@ -10,13 +11,15 @@ const mainnetExplorerOrigins: Readonly<Record<TokenChain, string>> =
     bnb: "https://bscscan.com",
   });
 
-/** A selected-mainnet address link; All never silently chooses an explorer. */
+/** An explicitly selected environment's address link; All never chooses one implicitly. */
 export function profileWalletExplorerHref({
   address,
   chain,
+  testnet = false,
 }: {
   address?: string;
   chain: TokenChainFilter;
+  testnet?: boolean;
 }): string | undefined {
   if (
     typeof address !== "string" ||
@@ -24,5 +27,8 @@ export function profileWalletExplorerHref({
     (chain !== "assetchain" && chain !== "bnb")
   )
     return undefined;
-  return `${mainnetExplorerOrigins[chain]}/address/${address}`;
+  const origin = testnet
+    ? TESTNET_MARKETS[chain].explorer
+    : mainnetExplorerOrigins[chain];
+  return origin ? `${origin}/address/${address}` : undefined;
 }

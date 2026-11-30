@@ -8,9 +8,8 @@ import {
   GasStation,
   Global,
   QuestionCircle,
-  TransferHorizontal,
 } from "@solar-icons/react-perf/BoldDuotone";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { type RefObject, useEffect, useRef } from "react";
 import Link from "@/components/layout/navigation-link";
 import {
@@ -31,6 +30,7 @@ import WalletControl from "@/features/wallet/wallet-control";
 import { useWallet } from "@/features/wallet/wallet-provider";
 import { accountDisplay } from "@/lib/account-display";
 import { openOnboarding } from "@/lib/onboarding";
+import { profileTabFromQuery } from "@/lib/profile-tabs";
 import { creatorHref } from "@/lib/record-identity";
 import { cn } from "@/lib/utils";
 import Icon from "@/public/icons";
@@ -39,11 +39,9 @@ import styles from "./more-navigation-sheet.module.css";
 
 const gas = NavigationItems.find((item) => item.icon === "GasIcon");
 const bridge = NavigationItems.find((item) => item.path === "/bridge");
-const swap = NavigationItems.find((item) => item.path === "/swap");
 const destinations = [
   ...(gas ? [{ ...gas, title: "Get gas fees", icon: GasStation }] : []),
-  ...(bridge ? [{ ...bridge, icon: TransferHorizontal }] : []),
-  ...(swap ? [{ ...swap, icon: TransferHorizontal }] : []),
+  ...(bridge ? [{ ...bridge, icon: Icon.BridgeIcon }] : []),
   { path: "/how-it-works", title: "How it works", icon: QuestionCircle },
 ];
 
@@ -117,7 +115,13 @@ export function MoreNavigationSheet({
               key={index === 0 ? "pages" : "community"}
             >
               {index === 0 && (
-                <MoreProfileEntry onNavigate={() => onOpenChange(false)} />
+                <>
+                  <MoreProfileEntry onNavigate={() => onOpenChange(false)} />
+                  <MoreProfileEntry
+                    onNavigate={() => onOpenChange(false)}
+                    wishlist
+                  />
+                </>
               )}
               {items.map((item) => {
                 const external =
@@ -136,6 +140,11 @@ export function MoreNavigationSheet({
                     >
                       <ItemIcon aria-hidden="true" />
                       <span>{t(item.title)}</span>
+                      {"badge" in item && item.badge && (
+                        <span className="ml-auto rounded-full bg-primary/15 px-2 py-0.5 font-medium text-[11px] text-primary">
+                          {t(item.badge)}
+                        </span>
+                      )}
                       {external ? (
                         <>
                           <ArrowRightUp
@@ -189,9 +198,18 @@ export function MoreNavigationSheet({
   );
 }
 
-function MoreProfileEntry({ onNavigate }: { onNavigate: () => void }) {
+function MoreProfileEntry({
+  onNavigate,
+  wishlist = false,
+}: {
+  onNavigate: () => void;
+  wishlist?: boolean;
+}) {
   const { t } = useLocale();
   const path = usePathname();
+  const params = useSearchParams();
+  const label = wishlist ? "Wishlist" : "Profile";
+  const IconComponent = wishlist ? Icon.StarIcon : Icon.CreatorIcon;
   const wallet = useWallet();
   const demo = useLaunchpadDemo();
   const account = wallet.address ?? (demo.preview ? demo.account : undefined);
@@ -205,8 +223,8 @@ function MoreProfileEntry({ onNavigate }: { onNavigate: () => void }) {
   }, [account]);
   const content = (
     <>
-      <Icon.CreatorIcon aria-hidden="true" />
-      <span>{t("Profile")}</span>
+      <IconComponent aria-hidden="true" />
+      <span>{t(label)}</span>
     </>
   );
 
@@ -215,12 +233,13 @@ function MoreProfileEntry({ onNavigate }: { onNavigate: () => void }) {
       {account ? (
         <Link
           aria-current={
-            path.toLowerCase() === creatorHref(account).toLowerCase()
+            path.toLowerCase() === creatorHref(account).toLowerCase() &&
+            wishlist === (profileTabFromQuery(params.get("tab")) === "wishlist")
               ? "page"
               : undefined
           }
           className={styles.link}
-          href={accountDisplay(account).profileHref}
+          href={`${accountDisplay(account).profileHref}${wishlist ? "&tab=wishlist" : ""}`}
           onNavigate={onNavigate}
           ref={profileRef}
         >
@@ -232,7 +251,7 @@ function MoreProfileEntry({ onNavigate }: { onNavigate: () => void }) {
             styles.link,
             "min-h-[46px] w-full justify-start border-0 bg-transparent text-left font-normal hover:bg-accent hover:text-accent-foreground",
           )}
-          disconnectedLabel={t("Profile")}
+          disconnectedLabel={t(label)}
           renderTrigger={
             <button
               onClick={() => {

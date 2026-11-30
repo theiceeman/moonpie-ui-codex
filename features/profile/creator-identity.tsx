@@ -65,14 +65,17 @@ export function CreatorLink({
   avatarClassName,
   avatarSize = 18,
 }: {
-  token: Pick<Token, "id" | "owner" | "name">;
+  token: Pick<Token, "id" | "owner" | "name" | "testnet">;
   className?: string;
   labelClassName?: string;
   avatarClassName?: ComponentProps<"img">["className"];
   avatarSize?: number;
 }) {
   const { t } = useLocale();
-  const identity = useCreatorPresentation(token.owner);
+  const identity = useCreatorPresentation(
+    token.owner,
+    token.testnet?.creatorName,
+  );
   return (
     <Tooltip>
       <TooltipTrigger
@@ -84,7 +87,7 @@ export function CreatorLink({
           alt=""
           className={avatarClassName}
           height={avatarSize}
-          src={identity.avatar}
+          src={token.testnet?.creatorImage ?? identity.avatar}
           width={avatarSize}
         />
 

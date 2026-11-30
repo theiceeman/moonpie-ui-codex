@@ -14,6 +14,8 @@ import NavigationLink from "@/components/layout/navigation-link";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { Button } from "@/components/ui/button";
 import { FadedDivider } from "@/components/ui/faded-divider";
+import { LoadingRegion } from "@/components/ui/page-loading";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import {
   Tooltip,
@@ -33,33 +35,48 @@ import {
   type ProfileIdentitySource,
   useProfileIdentity,
 } from "./use-profile-identity";
+import { useTestnetProfile } from "./use-testnet-profile";
 
 export default function ProfileOverview({
   address,
   chain,
   source,
   ownAccount,
+  referralsPending,
   createdCount,
+  createdPending,
   holdingsCount,
+  holdingsPending,
   stats,
   walletId,
   onEdit,
   onShare,
+  testnet = false,
+  volumePending,
 }: {
   address: string;
   chain: TokenChainFilter;
   source: ProfileIdentitySource;
   ownAccount: boolean;
-  createdCount: number;
+  referralsPending?: boolean;
+  createdCount?: number;
+  createdPending?: boolean;
   holdingsCount?: number;
+  holdingsPending?: boolean;
   stats?: ProfileStats;
   walletId?: WalletId;
   onEdit: () => void;
   onShare: () => void;
+  testnet?: boolean;
+  volumePending?: boolean;
 }) {
   const { t: tr } = useLocale();
 
-  const saved = useProfileIdentity(address, source);
+  const localIdentity = useProfileIdentity(address, source);
+  const testnetIdentity = useTestnetProfile(address, testnet);
+  const saved = testnet ? testnetIdentity.record?.profile : localIdentity;
+  const identityPending =
+    testnet && testnetIdentity.status === "loading" && !testnetIdentity.record;
   const motion = useOptionalAnimationPreferences();
   const identity = creatorPresentation({
     address,
@@ -69,9 +86,13 @@ export default function ProfileOverview({
   const provider = ownAccount
     ? WALLET_OPTIONS.find((option) => option.id === walletId)
     : undefined;
-  const explorerHref = profileWalletExplorerHref({ address, chain });
+  const explorerHref = profileWalletExplorerHref({ address, chain, testnet });
   const chainName =
     chain === "all" ? tr("All chains") : TOKEN_CHAINS[chain].name;
+  const volume = testnet
+    ? stats?.tradedVolume24hUsd
+    : stats?.totalTradedVolumeUsd;
+  const volumeLabel = tr(testnet ? "24h traded volume" : "Total traded volume");
   const { toast } = useToast();
   return (
     <section
@@ -79,23 +100,38 @@ export default function ProfileOverview({
       className={styles.identityCard}
     >
       <div className={styles.identityTop}>
-        <ImageComponent
-          alt=""
-          className={styles.avatar}
-          critical
-          height={80}
-          src={
-            saved?.avatar ??
-            generateWalletAvatar(identity.avatarSeed, 160, undefined, "circle")
-          }
-          width={80}
-        />
+        {identityPending ? (
+          <Skeleton className={styles.avatar} media />
+        ) : (
+          <ImageComponent
+            alt=""
+            className={styles.avatar}
+            critical
+            height={80}
+            src={
+              saved?.avatar ??
+              generateWalletAvatar(
+                identity.avatarSeed,
+                160,
+                undefined,
+                "circle",
+              )
+            }
+            width={80}
+          />
+        )}
 
         <div className={styles.identityText}>
           <p className={styles.eyebrow}>
             <span>{ownAccount ? tr("My profile") : tr("Creator profile")}</span>
           </p>
-          <h2 className={styles.name}>{identity.label}</h2>
+          {identityPending ? (
+            <LoadingRegion critical label="Loading profile">
+              <Skeleton className="h-7 w-36 max-w-full rounded-full" />
+            </LoadingRegion>
+          ) : (
+            <h2 className={styles.name}>{identity.label}</h2>
+          )}
           <div className={styles.addressRow}>
             <Tooltip>
               <TooltipTrigger
@@ -183,73 +219,111 @@ export default function ProfileOverview({
       </div>
       <div className={styles.identityFooter}>
         <dl className={styles.stats}>
-          {stats?.totalTradedVolumeUsd !== undefined && (
+          {(volume !== undefined || testnet) && (
             <div>
-              <dt>{tr("Total traded volume")}</dt>
-              <dd>
-                <Tooltip>
-                  <TooltipTrigger
-                    aria-label={tr("About total traded volume: {value0}", {
-                      value0: formatBridgeUsd(stats.totalTradedVolumeUsd),
-                    })}
-                    className={styles.statHelp}
-                    render={<button type="button" />}
-                  >
-                    <AnimatedNumber
-                      value={formatBridgeUsd(stats.totalTradedVolumeUsd)}
-                    />
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {tr("Lifetime USD trading volume for this wallet on")}{" "}
-                    {chainName.toLowerCase()}.
-                  </TooltipContent>
-                </Tooltip>
+              <dt>{volumeLabel}</dt>
+              <dd aria-busy={volumePending || undefined}>
+                {volumePending ? (
+                  <Skeleton className="mx-auto h-5 w-16 rounded-full" />
+                ) : (
+                  <Tooltip>
+                    <TooltipTrigger
+                      aria-label={
+                        testnet
+                          ? `${volumeLabel} ${formatBridgeUsd(volume)}`
+                          : tr("About total traded volume: {value0}", {
+                              value0: formatBridgeUsd(volume),
+                            })
+                      }
+                      className={styles.statHelp}
+                      render={<button type="button" />}
+                    >
+                      <AnimatedNumber value={formatBridgeUsd(volume)} />
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      {testnet ? (
+                        tr(
+                          "Confirmed USD trade volume for this wallet over the last 24 hours.",
+                        )
+                      ) : (
+                        <>
+                          {tr("Lifetime USD trading volume for this wallet on")}{" "}
+                          {chainName.toLowerCase()}.
+                        </>
+                      )}
+                    </TooltipContent>
+                  </Tooltip>
+                )}
               </dd>
             </div>
           )}
           <div>
-            {stats?.totalTradedVolumeUsd !== undefined && (
+            {(volume !== undefined || testnet) && (
               <FadedDivider className={styles.statDivider} />
             )}
             <dt>{tr("Tokens created")}</dt>
-            <dd>
-              <AnimatedNumber value={String(createdCount)} />
+            <dd aria-busy={createdPending || undefined}>
+              {createdPending ? (
+                <Skeleton className="mx-auto h-5 w-10 rounded-full" />
+              ) : (
+                <AnimatedNumber
+                  value={
+                    createdCount === undefined ? "—" : String(createdCount)
+                  }
+                />
+              )}
             </dd>
           </div>
-          {holdingsCount !== undefined && (
+          {(holdingsCount !== undefined || testnet) && (
             <div>
               <FadedDivider className={styles.statDivider} />
               <dt>{tr("Tokens held")}</dt>
-              <dd>
-                <AnimatedNumber value={String(holdingsCount)} />
+              <dd aria-busy={holdingsPending || undefined}>
+                {holdingsPending ? (
+                  <Skeleton className="mx-auto h-5 w-10 rounded-full" />
+                ) : (
+                  <AnimatedNumber
+                    value={
+                      holdingsCount === undefined ? "—" : String(holdingsCount)
+                    }
+                  />
+                )}
               </dd>
             </div>
           )}
-          {stats?.referredUsers !== undefined && (
+          {(stats?.referredUsers !== undefined || testnet) && (
             <div>
               <FadedDivider className={styles.statDivider} />
               <dt>{tr("Users referred")}</dt>
-              <dd>
-                <NavigationLink
-                  aria-label={tr(
-                    "{value0} users referred across all chains. View rewards",
-                    { value0: stats.referredUsers },
-                  )}
-                  className={styles.statLink}
-                  data-motion-disabled={
-                    (motion && !motion.allowed("entrances")) || undefined
-                  }
-                  href="/reward"
-                >
-                  <AnimatedNumber
-                    className={styles.statValue}
-                    value={stats.referredUsers.toLocaleString("en-US")}
-                  />
+              <dd aria-busy={referralsPending || undefined}>
+                {referralsPending ? (
+                  <Skeleton className="mx-auto h-5 w-10 rounded-full" />
+                ) : (
+                  <NavigationLink
+                    aria-label={tr(
+                      "{value0} users referred across all chains. View rewards",
+                      { value0: stats?.referredUsers ?? "—" },
+                    )}
+                    className={styles.statLink}
+                    data-motion-disabled={
+                      (motion && !motion.allowed("entrances")) || undefined
+                    }
+                    href="/reward"
+                  >
+                    <AnimatedNumber
+                      className={styles.statValue}
+                      value={
+                        stats?.referredUsers === undefined
+                          ? "—"
+                          : stats.referredUsers.toLocaleString("en-US")
+                      }
+                    />
 
-                  <span aria-hidden="true" className={styles.statArrow}>
-                    <ArrowRightUp size={15} />
-                  </span>
-                </NavigationLink>
+                    <span aria-hidden="true" className={styles.statArrow}>
+                      <ArrowRightUp size={15} />
+                    </span>
+                  </NavigationLink>
+                )}
               </dd>
             </div>
           )}

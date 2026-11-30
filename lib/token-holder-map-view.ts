@@ -1,8 +1,5 @@
 import { bridgeAmountToUnits } from "./bridge-amount.ts";
-import type {
-  DemoHolderNode,
-  DemoHolderSnapshot,
-} from "./token-holder-ledger.ts";
+import type { DemoHolderNode } from "./token-holder-ledger.ts";
 import {
   type HolderTransferLink,
   holderWalletGroups,
@@ -51,7 +48,12 @@ function validBound(value: number) {
 
 /** Filtering only changes the view; balances and the supply denominator stay intact. */
 export function deriveHolderMapView(
-  snapshot: DemoHolderSnapshot,
+  snapshot: {
+    totalSupply: string;
+    decimals: number;
+    nodes: readonly DemoHolderNode[];
+    totalWalletCount: number;
+  },
   links: readonly HolderTransferLink[],
   options: HolderMapViewOptions,
 ): HolderMapView | undefined {

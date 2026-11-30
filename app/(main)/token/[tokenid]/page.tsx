@@ -10,19 +10,11 @@ import {
   tokenRouteMatchesCanonical,
   tokenRouteSegment,
 } from "@/lib/token-contract-identity";
-import { tokenPageTitle } from "@/lib/token-page-title";
-
-export async function generateMetadata({
-  params,
-}: PageProps<"/token/[tokenid]">) {
-  const { tokenid } = await params;
-  const token = resolveTokenRoute(Tokens, tokenid);
+// Server metadata cannot read the browser's execution environment. Only the
+// hydrated Demo detail component may add fixture identity/financial values.
+export function generateMetadata() {
   return {
-    title: token
-      ? tokenPageTitle(token)
-      : isLocalTokenRoute(tokenid)
-        ? "Token preview | MoonPie"
-        : tokenPageTitle(),
+    title: "Token | MoonPie",
   };
 }
 
@@ -33,7 +25,15 @@ export default async function TokenPage({
   const { tokenid } = await params;
   const token = resolveTokenRoute(Tokens, tokenid);
   if (!token) {
-    if (isLocalTokenRoute(tokenid)) return <LocalDemoToken id={tokenid} />;
+    if (isLocalTokenRoute(tokenid)) {
+      const { launch } = await searchParams;
+      return (
+        <LocalDemoToken
+          id={tokenid}
+          launch={typeof launch === "string" ? launch : undefined}
+        />
+      );
+    }
     notFound();
   }
   if (tokenRouteSegment(token) && !tokenRouteMatchesCanonical(token, tokenid))

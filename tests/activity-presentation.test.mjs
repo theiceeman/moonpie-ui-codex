@@ -4,9 +4,68 @@ import { activityTradePresentation } from "../lib/activity-presentation.ts";
 import {
   formatPaymentAmount as formatActivityAmount,
   formatTokenQuantity as formatActivityQuantity,
+  formatLaunchAmount,
 } from "../lib/token-amount-format.ts";
 
 const token = { id: "6", chain: "assetchain", symbol: "mCAT" };
+
+test("verified Testnet activity uses its observed payment identity and each asset's decimals", () => {
+  const observed = {
+    ...token,
+    testnet: {
+      chainId: 42421,
+      decimals: 6,
+      paymentDecimals: 0,
+      paymentSymbol: "TKN",
+    },
+  };
+  const input = {
+    token: observed,
+    side: "buy",
+    amount: "1.123456",
+    paymentAmount: "25",
+    paymentSymbol: "TKN",
+  };
+  assert.equal(
+    activityTradePresentation(input).text,
+    "Bought 1.12 mCAT for 25 TKN",
+  );
+  assert.equal(
+    activityTradePresentation({ ...input, paymentSymbol: "xRWA" }),
+    undefined,
+  );
+  assert.equal(
+    activityTradePresentation({ ...input, paymentAmount: "25.1" }),
+    undefined,
+  );
+  assert.equal(
+    activityTradePresentation({ ...input, amount: "1.1234567" }),
+    undefined,
+  );
+  assert.equal(
+    activityTradePresentation({
+      ...input,
+      token: { ...observed, chain: "bnb" },
+    }),
+    undefined,
+  );
+  assert.equal(
+    activityTradePresentation({
+      ...input,
+      token: {
+        ...observed,
+        testnet: { ...observed.testnet, paymentSymbol: undefined },
+      },
+    }),
+    undefined,
+  );
+  assert.equal(
+    formatActivityQuantity("0.000000000000000000000001", 24),
+    "0.000000000000000000000001",
+  );
+  assert.equal(formatActivityAmount("25", 0), "25");
+  assert.equal(formatActivityAmount("25", 37), undefined);
+});
 
 test("payment amounts group and round without floating-point conversion", () => {
   assert.equal(
@@ -135,4 +194,14 @@ test("invalid decimal data, zero trades and wrong chain-pair identities are reje
       undefined,
     );
   }
+});
+
+test("launch display rounds grouped balances and keeps small network fees visible", () => {
+  assert.equal(
+    formatLaunchAmount("100,373,834.663372071497057732"),
+    "100,373,834.66",
+  );
+  assert.equal(formatLaunchAmount("100"), "100.00");
+  assert.equal(formatLaunchAmount("0"), "0.00");
+  assert.equal(formatLaunchAmount("0.0001127149"), "0.00011");
 });

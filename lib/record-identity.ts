@@ -1,6 +1,9 @@
 import { Tokens } from "../constants/index.ts";
 import type { Token } from "../constants/types.ts";
-import { tokenRouteSegment } from "./token-contract-identity.ts";
+import {
+  appendTokenRouteQuery,
+  tokenRouteSegment,
+} from "./token-contract-identity.ts";
 
 // Exact lookup in the supplied data source. Unknown IDs never fall back to a token.
 export function findToken(tokens: readonly Token[], id: string) {
@@ -20,8 +23,9 @@ export type CreatorRecord = NonNullable<ReturnType<typeof findCreator>>;
 export function tokenHref(token: Token | string) {
   const record = typeof token === "string" ? findToken(Tokens, token) : token;
   const segment = record && tokenRouteSegment(record);
+  const launch = record?.testnet?.launchHash;
   return segment
-    ? `/token/${segment}`
+    ? appendTokenRouteQuery(`/token/${segment}`, { launch })
     : `/token/${encodeURIComponent(typeof token === "string" ? token : token.id)}`;
 }
 

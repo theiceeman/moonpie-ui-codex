@@ -4,7 +4,7 @@ import { getTokenChain, tokenChainKey } from "../../lib/token-chains.ts";
 
 export type TokenHistoryIdentity = Pick<
   Token,
-  "id" | "chain" | "marketPreview"
+  "id" | "chain" | "marketPreview" | "testnet"
 >;
 
 export type SampleTokenMovement = Readonly<{
@@ -101,6 +101,7 @@ function validMovement(
 export function sampleTokenMovement(
   token: TokenHistoryIdentity,
 ): readonly SampleTokenMovement[] | undefined {
+  if (token.testnet) return undefined;
   const chain = getTokenChain(token);
   if (!chain || token.id.startsWith("demo-launch-")) return undefined;
   if (token.marketPreview !== undefined) {
@@ -141,19 +142,60 @@ export function tokenMovementChange(
 export function sampleTokenChange(
   token: TokenHistoryIdentity,
   period: SampleTokenPeriod,
+  now = Date.now(),
 ): number | undefined {
+  if (token.testnet) {
+    const history = token.testnet.history;
+    if (
+      history?.status !== "ready" ||
+      !Array.isArray(history.data) ||
+      !Object.hasOwn(periodHours, period)
+    )
+      return;
+    const cutoff = now - periodHours[period] * 3_600_000;
+    const points = history.data;
+    const latest = points.at(-1);
+    // An old last print is not a current-period return, and an opening price
+    // after the cutoff cannot stand in for a missing period baseline.
+    if (!latest || latest.createdAt < cutoff || latest.createdAt > now) return;
+    const baseline = points.findLast((point) => point.createdAt <= cutoff);
+    if (!baseline || baseline.priceUsd <= 0 || latest.priceUsd <= 0) return;
+    const value =
+      ((latest.priceUsd - baseline.priceUsd) / baseline.priceUsd) * 100;
+    return Number.isFinite(value) ? value : undefined;
+  }
   const points = sampleTokenMovement(token);
   return points ? tokenMovementChange(points, period) : undefined;
+}
+
+/** Explore charts show the catalogue's latest indexed observations. */
+export function tokenDisplayMovement(
+  token: TokenHistoryIdentity,
+  now = Date.now(),
+): readonly SampleTokenMovement[] | undefined {
+  if (!token.testnet) return sampleTokenMovement(token);
+  const history = token.testnet.history;
+  if (history?.status !== "ready" || !history.data) return;
+  const byTime = new Map<number, number>();
+  for (const point of history.data) {
+    if (
+      Number.isSafeInteger(point.createdAt) &&
+      point.createdAt > 0 &&
+      point.createdAt <= now &&
+      Number.isFinite(point.priceUsd) &&
+      point.priceUsd > 0
+    )
+      byTime.set(point.createdAt, point.priceUsd);
+  }
+  return [...byTime]
+    .sort(([left], [right]) => left - right)
+    .map(([step, movement]) => ({ step, movement }));
 }
 
 export function tokenChangeDirection(
   change: number | undefined,
 ): "up" | "down" | "flat" {
-  if (
-    change === undefined ||
-    !Number.isFinite(change) ||
-    Math.abs(change) < 0.005
-  )
+  if (change === undefined || !Number.isFinite(change) || change === 0)
     return "flat";
   return change < 0 ? "down" : "up";
 }

@@ -3,10 +3,25 @@ import { test } from "node:test";
 import {
   defaultProfileName,
   PROFILE_DEFAULT_NAME_CATALOG,
+  profileDisplayNameChange,
   withDefaultProfileName,
 } from "../lib/profile-default-name.ts";
 
 const account = "0xAbCdEf1234567890123456789012345678901234";
+
+test("the displayed default stays unpersisted and clearing a stored name requests a reset", () => {
+  const name = defaultProfileName(account);
+  assert.equal(profileDisplayNameChange(account, name), undefined);
+  assert.equal(profileDisplayNameChange(account, ` ${name} `), undefined);
+  assert.equal(profileDisplayNameChange(account, " "), undefined);
+  assert.equal(
+    profileDisplayNameChange(account, "Moon Ace", "Moon Ace"),
+    undefined,
+  );
+  assert.equal(profileDisplayNameChange(account, " ", "Moon Ace"), "");
+  assert.equal(profileDisplayNameChange(account, " ", name), "");
+  assert.equal(profileDisplayNameChange(account, " Moon Ace "), "Moon Ace");
+});
 
 test("default names are deterministic and case-insensitive without runtime randomness", () => {
   assert.equal(

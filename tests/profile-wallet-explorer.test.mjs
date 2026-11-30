@@ -37,6 +37,21 @@ test("All, testnets and unsupported chains never fall back to a mainnet", () => 
     assert.equal(profileWalletExplorerHref({ address, chain }), undefined);
 });
 
+test("the explicit Testnet adapter uses the selected testnet explorer and All remains ambiguous", () => {
+  assert.equal(
+    profileWalletExplorerHref({ address, chain: "assetchain", testnet: true }),
+    `https://scan-testnet.assetchain.org/address/${address}`,
+  );
+  assert.equal(
+    profileWalletExplorerHref({ address, chain: "bnb", testnet: true }),
+    `https://testnet.bscscan.com/address/${address}`,
+  );
+  assert.equal(
+    profileWalletExplorerHref({ address, chain: "all", testnet: true }),
+    undefined,
+  );
+});
+
 test("only a complete untrimmed 20-byte hex address can enter the URL path", () => {
   for (const invalid of [
     undefined,

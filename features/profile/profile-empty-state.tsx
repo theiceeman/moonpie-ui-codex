@@ -9,7 +9,7 @@ import {
 } from "@solar-icons/react-perf/BoldDuotone";
 import { useLocale } from "@/components/layout/locale-provider";
 import Link from "@/components/layout/navigation-link";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import styles from "./profile-workspace.module.css";
 
 export function ProfileEmptyState({
@@ -17,11 +17,15 @@ export function ProfileEmptyState({
   ownAccount,
   chainName,
   launchHref,
+  unavailable = false,
+  onRetry,
 }: {
   kind: "created" | "holdings" | "favorites" | "rewards";
   ownAccount: boolean;
   chainName: string;
   launchHref: string;
+  unavailable?: boolean;
+  onRetry?: () => void;
 }) {
   const { t } = useLocale();
   const Icon =
@@ -42,8 +46,8 @@ export function ProfileEmptyState({
         : kind === "rewards"
           ? "Creator rewards"
           : ownAccount
-            ? "No favorites yet"
-            : "Favorites aren’t shared here";
+            ? "Your wishlist is empty"
+            : "This wishlist is private";
   const description =
     kind === "created"
       ? ownAccount
@@ -71,8 +75,15 @@ export function ProfileEmptyState({
       <span className={styles.emptyIcon}>
         <Icon aria-hidden="true" size={24} />
       </span>
-      <h3>{t(title)}</h3>
-      <p>{t(description)}</p>
+      <h3>{t(unavailable ? "Token data is unavailable" : title)}</h3>
+      <p>
+        {t(unavailable ? "Token data could not be verified." : description)}
+      </p>
+      {unavailable && onRetry && (
+        <Button onClick={onRetry} size="sm" variant="secondary">
+          {t("Retry")}
+        </Button>
+      )}
       {(kind === "created" && ownAccount) ||
       (kind === "favorites" && ownAccount) ? (
         <Link

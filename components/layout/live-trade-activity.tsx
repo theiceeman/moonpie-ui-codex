@@ -1,7 +1,6 @@
 "use client";
 
 import { CupStar, Star } from "@solar-icons/react-perf/BoldDuotone";
-import { useSearchParams } from "next/navigation";
 import { useLayoutEffect, useState } from "react";
 import ImageComponent from "@/components/image-component";
 import Link from "@/components/layout/navigation-link";
@@ -14,6 +13,9 @@ import { Tokens } from "@/constants";
 import type { Token } from "@/constants/types";
 import { useLaunchpadDemo } from "@/features/demo/launchpad-demo-provider";
 import { useMarketDemo } from "@/features/demo/market-demo-provider";
+import { useExecutionMode } from "@/features/execution/launchpad-execution-boundary";
+import { useTestnetMarkets } from "@/features/execution/testnet-market-provider";
+import { useTestnetTradeActivity } from "@/features/execution/testnet-trade-activity";
 import { useChainSelection } from "@/features/explore/chain-selection-provider";
 import { CreatorName } from "@/features/profile/creator-identity";
 import { activityTradePresentation } from "@/lib/activity-presentation";
@@ -23,9 +25,7 @@ import {
   filterTokensByChain,
   getTokenChain,
   TOKEN_CHAINS,
-  type TokenPaymentSymbol,
   tokenChainKey,
-  tokenChainSelectionFromQuery,
 } from "@/lib/token-chains";
 import {
   CarouselEdgeControls,
@@ -43,9 +43,10 @@ type TickerRecord = {
   kind?: "trade" | "launch";
   side?: "buy" | "sell";
   payment?: string;
-  paymentSymbol?: TokenPaymentSymbol;
+  paymentSymbol?: string;
   amount?: string;
   actorAddress?: string;
+  createdAt?: number;
 };
 
 const tickerRecordKey = (record: TickerRecord) => record.key;
@@ -55,11 +56,13 @@ function ActivityTicker({
   records,
   reset,
   hasSavedFavorites,
+  unavailableLabel,
 }: {
   mode: "activity" | "favorites";
   records: TickerRecord[];
   reset: boolean;
   hasSavedFavorites: boolean;
+  unavailableLabel?: string;
 }) {
   const { t } = useLocale();
   const slots = useStableCarouselSlots(records, tickerRecordKey);
@@ -109,6 +112,7 @@ function ActivityTicker({
             paymentSymbol,
             amount,
             actorAddress,
+            createdAt,
           }) => {
             const trade =
               mode === "activity" && kind !== "launch"
@@ -126,6 +130,10 @@ function ActivityTicker({
                 <Link
                   className="flex items-center gap-2 whitespace-nowrap rounded-full px-1 py-1 text-xs hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary"
                   href={tokenHref(token)}
+                  prefetch={false}
+                  title={
+                    createdAt ? new Date(createdAt).toISOString() : undefined
+                  }
                 >
                   <ImageComponent
                     alt=""
@@ -198,18 +206,22 @@ function ActivityTicker({
       {...hoverProps}
     >
       <section
-        aria-label={mode === "activity" ? t("Trade activity") : t("Favorites")}
+        aria-label={mode === "activity" ? t("Trade activity") : t("Wishlist")}
         className={styles.ticker}
         data-manual={manual || undefined}
         ref={viewportRef}
         {...focusProps}
         {...dragProps}
       >
-        {mode === "favorites" && !records.length ? (
+        {!records.length && unavailableLabel ? (
+          <p className="px-4 text-muted-foreground text-xs leading-4">
+            {t(unavailableLabel)}
+          </p>
+        ) : mode === "favorites" && !records.length ? (
           <p className="px-4 text-muted-foreground text-xs leading-4">
             {hasSavedFavorites
-              ? t("No favorites in this view.")
-              : t("No favorites yet. Star a token.")}
+              ? t("No wishlist tokens in this view.")
+              : t("Your wishlist is empty. Star a token.")}
           </p>
         ) : (
           <div className={styles.tickerTrack} ref={trackRef}>
@@ -225,10 +237,10 @@ function ActivityTicker({
         {...controlFocusProps}
         move={move}
         nextLabel={t("Next {value0} page", {
-          value0: mode === "activity" ? t("Trade activity") : t("Favorites"),
+          value0: mode === "activity" ? t("Trade activity") : t("Wishlist"),
         })}
         previousLabel={t("Previous {value0} page", {
-          value0: mode === "activity" ? t("Trade activity") : t("Favorites"),
+          value0: mode === "activity" ? t("Trade activity") : t("Wishlist"),
         })}
       />
     </div>
@@ -237,14 +249,31 @@ function ActivityTicker({
 
 export default function LiveTradeActivity() {
   const { t } = useLocale();
+  const executionMode = useExecutionMode();
   const { favoriteKeys } = useLaunchpadDemo();
   const market = useMarketDemo();
+  const real = useTestnetMarkets();
+  const actualActivity = useTestnetTradeActivity();
   const selection = useChainSelection();
-  const params = useSearchParams();
-  const chain =
-    tokenChainSelectionFromQuery(params.get("chain")) ?? selection.chain;
+  const chain = selection.chain;
   const [mode, setMode] = useState<"activity" | "favorites">("activity");
-  const chainTokens = filterTokensByChain(market.tokens, chain);
+  const chainTokens = filterTokensByChain(
+    executionMode === "testnet"
+      ? real.tokens
+      : executionMode === "demo"
+        ? market.tokens
+        : [],
+    chain,
+  );
+  const realFeeds =
+    chain === "all" ? Object.values(real.feeds) : [real.feeds[chain]];
+  const favoritesUnavailable = realFeeds.some((feed) => feed.status === "error")
+    ? "Token data is unavailable"
+    : realFeeds.some(
+          (feed) => feed.status === "idle" || feed.status === "loading",
+        )
+      ? "Loading token markets"
+      : undefined;
   const byId = new Map(
     chainTokens.map((token) => [tokenChainKey(token), token]),
   );
@@ -277,7 +306,10 @@ export default function LiveTradeActivity() {
   });
   const activity: TickerRecord[] = [
     ...events,
-    ...filterTokensByChain(Tokens, chain).flatMap((token, index) => {
+    ...filterTokensByChain(
+      executionMode === "demo" ? Tokens : [],
+      chain,
+    ).flatMap((token, index) => {
       const sourceChain = getTokenChain(token);
       return sourceChain
         ? [
@@ -315,7 +347,7 @@ export default function LiveTradeActivity() {
         </Tooltip>
         <Tooltip>
           <TooltipTrigger
-            aria-label={t("Favorites")}
+            aria-label={t("Wishlist")}
             aria-pressed={mode === "favorites"}
             className="flex size-8 shrink-0 items-center justify-center rounded-full p-1.5 text-muted-foreground transition-colors hover:bg-accent focus-visible:outline-2 focus-visible:outline-primary aria-pressed:bg-accent aria-pressed:text-primary"
             onClick={() => setMode("favorites")}
@@ -323,15 +355,34 @@ export default function LiveTradeActivity() {
           >
             <Star aria-hidden="true" className="size-[18px]" />
           </TooltipTrigger>
-          <TooltipContent>{t("Favorites")}</TooltipContent>
+          <TooltipContent>{t("Wishlist")}</TooltipContent>
         </Tooltip>
       </fieldset>
       <ActivityTicker
         hasSavedFavorites={favoriteKeys.length > 0}
-        key={`${chain}:${mode}`}
+        key={`${executionMode}:${chain}:${mode}`}
         mode={mode}
-        records={mode === "favorites" ? favorites : activity}
-        reset={market.activity.length === 0}
+        records={
+          mode === "favorites"
+            ? favorites
+            : executionMode === "testnet"
+              ? [...actualActivity.records]
+              : activity
+        }
+        reset={executionMode === "demo" && market.activity.length === 0}
+        unavailableLabel={
+          executionMode === "mainnet"
+            ? "Mainnet execution is disabled."
+            : executionMode === "testnet" && mode === "activity"
+              ? actualActivity.status === "loading"
+                ? "Loading recent activity"
+                : actualActivity.status === "ready"
+                  ? "No trades yet."
+                  : "Testnet activity is unavailable."
+              : executionMode === "testnet"
+                ? favoritesUnavailable
+                : undefined
+        }
       />
     </div>
   );

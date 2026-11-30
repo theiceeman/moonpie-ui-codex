@@ -5,8 +5,31 @@ import {
   sampleTokenMovement,
   sampleTokenPeriods,
   tokenChangeDirection,
+  tokenDisplayMovement,
   tokenMovementChange,
 } from "../features/explore/token-history-demo.ts";
+
+test("indexed graphs retain observed prices after the change and volume windows roll over", () => {
+  const hour = 3_600_000;
+  const firstTrade = Date.UTC(2026, 10, 13, 6, 22);
+  const data = [
+    { createdAt: firstTrade, priceUsd: 0.003 },
+    { createdAt: firstTrade + 30_000, priceUsd: 0.004 },
+  ];
+  const token = { id: "live", testnet: { history: { status: "ready", data } } };
+  const initial = tokenDisplayMovement(token, firstTrade + hour);
+  assert.deepEqual(initial, [
+    { step: firstTrade, movement: 0.003 },
+    { step: firstTrade + 30_000, movement: 0.004 },
+  ]);
+  const later = firstTrade + 48 * hour;
+  assert.deepEqual(tokenDisplayMovement(token, later), initial);
+  assert.equal(sampleTokenChange(token, "24h", later), undefined);
+  assert.equal(
+    tokenDisplayMovement({ ...token, testnet: {} }, later),
+    undefined,
+  );
+});
 
 test("original preview tokens keep stable, distinct illustrative movement", () => {
   const series = Array.from({ length: 12 }, (_, index) => {
@@ -119,18 +142,13 @@ test("new simulated arrivals earn period history one tick at a time", () => {
   }
 });
 
-test("chart and badge direction agree on gains, losses, rounded zero and unavailable periods", () => {
-  for (const change of [
-    undefined,
-    Number.NaN,
-    Number.POSITIVE_INFINITY,
-    -0.004,
-    0,
-    0.004,
-  ])
+test("chart and badge direction preserve the sign of small nonzero price moves", () => {
+  for (const change of [undefined, Number.NaN, Number.POSITIVE_INFINITY, 0, -0])
     assert.equal(tokenChangeDirection(change), "flat");
   assert.equal(tokenChangeDirection(0.005), "up");
   assert.equal(tokenChangeDirection(-0.005), "down");
+  assert.equal(tokenChangeDirection(0.0000035), "up");
+  assert.equal(tokenChangeDirection(-0.0000035), "down");
   const token = projectedToken(
     Array.from({ length: 25 }, (_, step) => ({
       step,

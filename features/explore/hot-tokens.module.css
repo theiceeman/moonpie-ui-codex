@@ -202,13 +202,6 @@
 .volume strong {
   color: var(--card-foreground);
 }
-.empty {
-  border: 1px solid var(--border);
-  border-radius: 20px;
-  padding: 24px;
-  color: var(--muted-foreground);
-  font-size: 14px;
-}
 @media (max-width: 479px) {
   .heading {
     display: grid;
@@ -244,11 +237,6 @@
   .symbol {
     font-size: var(--mobile-text-meta);
     line-height: 1.2;
-  }
-
-  .empty {
-    font-size: var(--mobile-text-body);
-    line-height: 1.5;
   }
 }
 

@@ -1,10 +1,14 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  indexedTokenChartData,
+  indexedTokenChartValue,
   layoutTokenTradeMarkers,
   mergeTokenChartObservations,
   observedTokenChartData,
+  sparseTestnetAreaPoints,
   tokenObservationBucket,
+  tokenObservedTimeLabel,
 } from "../lib/token-chart-observations.ts";
 
 const minute = 1_800_000_000_000;
@@ -61,6 +65,103 @@ test("personal buys and sells survive public retention and stay token scoped", (
     result.every((point, index) => point.createdAt === trades[index].createdAt),
   );
 });
+
+test("indexed payment charts exclude USD-only observations and keep actual quote values", () => {
+  const history = [
+    obs(minute - 60_000, 90),
+    { ...obs(minute, 2), paymentPrice: 4 },
+    obs(minute + 10_000, 6),
+    { ...obs(minute + 20_000, 12), paymentPrice: 5 },
+    { ...obs(minute + 130_000, 18), paymentPrice: 9 },
+  ];
+  const result = indexedTokenChartData(history, "1m", "price", "payment");
+  assert.deepEqual(
+    result.points.map((point) => point.value),
+    [4, 5, 9],
+  );
+  assert.deepEqual(
+    result.candles.map(({ time, open, low, high, close }) => [
+      time,
+      open,
+      low,
+      high,
+      close,
+    ]),
+    [
+      [minute / 1000, 4, 4, 5, 5],
+      [minute / 1000 + 120, 9, 9, 9, 9],
+    ],
+  );
+});
+
+test("indexed market cap charts use the opening mark and FDV instead of circulating valuation", () => {
+  const history = [
+    { ...obs(minute, 0.0000045), marketCapUsd: 0 },
+    { ...obs(minute + 20_000, 0.000005), marketCapUsd: 50.31, fdvUsd: 5000 },
+  ];
+  const chart = indexedTokenChartData(
+    history,
+    "1h",
+    "market-cap",
+    "usd",
+    "1000000000",
+  );
+  assert.deepEqual(
+    chart.points.map((point) => point.value),
+    [4500, 5000],
+  );
+  assert.equal(chart.candles[0].open, 4500);
+  assert.equal(chart.candles[0].close, 5000);
+  assert.deepEqual(sparseTestnetAreaPoints(chart), chart.points);
+  assert.equal(
+    indexedTokenChartValue(history[0], "market-cap", "usd"),
+    undefined,
+  );
+  assert.equal(indexedTokenChartValue(history[1], "market-cap", "usd"), 5000);
+});
+
+test("testnet area fallback retains exact observed seconds and requires two distinct timestamps", () => {
+  const close = minute + 20_900;
+  const current = [obs(minute, 1), obs(close - 400, 2), obs(close, 3)];
+  const data = indexedTokenChartData(current, "1h", "price", "usd");
+  assert.deepEqual(sparseTestnetAreaPoints(data), [
+    { time: minute / 1000, value: 1 },
+    { time: Math.floor(close / 1000), value: 3 },
+  ]);
+  const oneSecond = indexedTokenChartData(
+    current.slice(1),
+    "1h",
+    "price",
+    "usd",
+  );
+  assert.equal(sparseTestnetAreaPoints(oneSecond), undefined);
+});
+
+test("Testnet monthly bars use UTC calendar boundaries and show the month on the axis", () => {
+  const november = Date.UTC(2026, 10, 1);
+  const december = Date.UTC(2026, 11, 1);
+  const data = indexedTokenChartData(
+    [obs(november + 1, 1), obs(december - 1, 2), obs(december, 3)],
+    "1M",
+    "price",
+    "usd",
+  );
+
+  assert.deepEqual(
+    data.candles.map((point) => [point.time, point.open, point.close]),
+    [
+      [november / 1000, 1, 2],
+      [december / 1000, 3, 3],
+    ],
+  );
+  assert.deepEqual(
+    data.candles.map(({ time }) =>
+      tokenObservedTimeLabel(time, false, "en", true),
+    ),
+    ["Nov 26", "Dec 26"],
+  );
+});
+
 test("zoom-collapsed trades stack with accessible overflow while separated trades retain their own coordinates", () => {
   const trades = Array.from({ length: 25 }, (_, index) => trade(index));
   const stacked = layoutTokenTradeMarkers(trades, 400, 300);

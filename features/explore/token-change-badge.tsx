@@ -19,15 +19,21 @@ export default function TokenChangeBadge({
   token,
   period = "24h",
   overlay = false,
+  observation,
 }: {
   token: TokenHistoryIdentity;
   period?: SampleTokenPeriod;
   overlay?: boolean;
+  observation?: { change?: number; label: string };
 }) {
   const { locale, t } = useLocale();
   const { allowed } = useAnimationPreferences();
-  const change = sampleTokenChange(token, period);
-  if (change === undefined)
+  const change = observation
+    ? observation.change
+    : period === "24h" && token.testnet?.priceChange24hPercent !== undefined
+      ? token.testnet.priceChange24hPercent
+      : sampleTokenChange(token, period);
+  if (change === undefined || !Number.isFinite(change))
     return (
       <span
         aria-label={t("Not enough history")}
@@ -43,11 +49,13 @@ export default function TokenChangeBadge({
   const value = new Intl.NumberFormat(locale, {
     style: "percent",
     signDisplay: "exceptZero",
-    maximumFractionDigits: 2,
+    ...(Math.abs(change) > 0 && Math.abs(change) < 0.01
+      ? { maximumSignificantDigits: 2 }
+      : { maximumFractionDigits: 2 }),
   }).format(change / 100);
   return (
     <span
-      aria-label={`${t("Sample token movement")}, ${period}: ${value}`}
+      aria-label={`${t(token.testnet ? "Price" : "Sample token movement")}, ${observation?.label ?? period}: ${value}`}
       className={styles.change}
       data-direction={direction}
       data-overlay={overlay || undefined}

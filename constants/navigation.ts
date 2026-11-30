@@ -8,6 +8,12 @@ export const SidebarProfileItem: NavigationItem = {
   path: "/profile",
   title: "Profile",
 };
+export const SidebarWishlistItem: NavigationItem = {
+  icon: "StarIcon",
+  isActive: true,
+  path: "/profile?tab=wishlist",
+  title: "Wishlist",
+};
 
 export const NavigationItems: Array<NavigationItem> = [
   {
@@ -28,13 +34,7 @@ export const NavigationItems: Array<NavigationItem> = [
     isActive: true,
     path: "/bridge",
     title: "Bridge",
-  },
-  {
-    icon: "SwapIcon",
-    opensNewTab: true,
-    isActive: true,
-    path: "/swap",
-    title: "Swap",
+    badge: "New",
   },
   {
     icon: "GasIcon",

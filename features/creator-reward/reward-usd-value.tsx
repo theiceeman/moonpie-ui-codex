@@ -9,6 +9,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useExecutionMode } from "@/features/execution/launchpad-execution-boundary";
 import { estimateRewardUsd } from "@/lib/reward-usd";
 import { cn } from "@/lib/utils";
 import styles from "./reward-usd-value.module.css";
@@ -25,17 +26,18 @@ export function RewardUsdValue({
   align?: "start" | "center";
 }) {
   const { locale, t: tr } = useLocale();
-  const { status, rate } = useRewardUsd(true);
+  const demo = useExecutionMode() === "demo";
+  const { status, rate } = useRewardUsd(demo);
   const className = cn(styles.value, align === "center" && styles.centered);
   const estimate = rate && estimateRewardUsd(amount, rate.usdPerXrwa);
-  if (status === "loading")
+  if (demo && status === "loading")
     return (
       <LoadingRegion className={className} label={tr("Loading USD estimate")}>
         <Skeleton className="h-4 w-28" />
       </LoadingRegion>
     );
 
-  if (!estimate || !rate)
+  if (!demo || !estimate || !rate)
     return <p className={className}>{tr("USD estimate unavailable")}</p>;
   const value = new Intl.NumberFormat(locale, {
     minimumFractionDigits: 2,

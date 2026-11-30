@@ -36,6 +36,8 @@ export function NavigationProgress() {
   const route = `${path}${query ? `?${query}` : ""}`;
   const router = useRouter();
   const preferences = useOptionalAnimationPreferences();
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
   const [contentAnimated, setContentAnimated] = useState(true);
   const animated = preferences
     ? preferences.allowed("updates")
@@ -145,7 +147,7 @@ export function NavigationProgress() {
     <div
       aria-label={phase === "loading" ? tr("Loading page") : tr("Page ready")}
       className={`${styles.routeProgress} ${phase === "complete" ? styles.routeComplete : ""}`}
-      data-animated={animated || undefined}
+      data-animated={(hydrated && animated) || undefined}
       data-navigation-progress={phase}
       onAnimationEnd={(event) => {
         if (phase === "complete" && event.target === event.currentTarget)
@@ -164,7 +166,6 @@ export function NavigationProgressFallback() {
     <div
       aria-label={tr("Loading page")}
       className={styles.routeProgress}
-      data-animated
       data-navigation-progress="loading"
       role="progressbar"
     />

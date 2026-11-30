@@ -2,6 +2,7 @@
 
 import {
   ArrowRight,
+  ArrowRightUp,
   RefreshCircle,
 } from "@solar-icons/react-perf/category/arrows/BoldDuotone";
 import {
@@ -27,7 +28,9 @@ import { useLocale } from "@/components/layout/locale-provider";
 import Link from "@/components/layout/navigation-link";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { Button } from "@/components/ui/button";
+import { InfoNotice } from "@/components/ui/info-notice";
 import { InputSurface } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { TokenPrice } from "@/components/ui/token-price";
 import {
@@ -37,15 +40,21 @@ import {
 } from "@/components/ui/tooltip";
 import type { Token } from "@/constants/types";
 import { useLaunchpadDemo } from "@/features/demo/launchpad-demo-provider";
+import { LaunchpadWalletControl } from "@/features/demo/launchpad-wallet-control";
 import { useMarketDemo } from "@/features/demo/market-demo-provider";
+import { useExecutionMode } from "@/features/execution/launchpad-execution-boundary";
 import { useWallet } from "@/features/wallet/wallet-provider";
 import { accountDisplay } from "@/lib/account-display";
-import { bridgeAmountToUnits } from "@/lib/bridge-amount";
+import {
+  bridgeAmountFromUnits,
+  bridgeAmountToUnits,
+} from "@/lib/bridge-amount";
 import { demoTradeApprovalLimit } from "@/lib/demo-trade-allowance";
 import {
   curveCompletionAmount,
   LAUNCHPAD_BONDING_DEMO_TOKEN_KEY,
 } from "@/lib/launchpad-dex-demo";
+import { testnetTradePriceImpactWarningPct } from "@/lib/testnet/trade-rpc";
 import {
   formatPaymentAmount,
   formatTokenQuantity,
@@ -79,8 +88,11 @@ import {
 } from "@/lib/trade-receive-preview";
 import { WALLET_AUTH_COPY } from "@/lib/wallet-auth-copy";
 import Icon from "@/public/icons";
+import { useTokenData } from "./token-data-provider";
 import styles from "./trade-form.module.css";
+import { useTradeWorkspace } from "./trade-workspace";
 import { useFittedAmount } from "./use-fitted-amount";
+import { useTestnetTrade } from "./use-testnet-trade";
 import { useTradeQuote } from "./use-trade-quote";
 
 export type TradeFormProps = {
@@ -105,6 +117,7 @@ type Stage =
   | "approval"
   | "approving"
   | "approval-confirming"
+  | "refreshing-quote"
   | "approved"
   | "submitting"
   | "confirming"
@@ -123,9 +136,20 @@ const pendingStages = new Set<Stage>([
   "signing",
   "approving",
   "approval-confirming",
+  "refreshing-quote",
   "submitting",
   "confirming",
 ]);
+
+function formatPriceImpact(value: number, locale: string) {
+  const format = new Intl.NumberFormat(locale, {
+    style: "percent",
+    maximumFractionDigits: 2,
+  });
+  return value > 0 && value < 0.01
+    ? `<${format.format(0.0001)}`
+    : format.format(value / 100);
+}
 
 /** AutoHeight in TradeContainer owns size; this transition never duplicates a financial step. */
 function TradeStep({
@@ -177,19 +201,21 @@ export default function TokenTradeForm(
 ) {
   const { t: tr } = useLocale();
 
+  const mode = useExecutionMode();
+  const realSession = mode === "testnet" && Boolean(props.token.testnet);
   const demo = useLaunchpadDemo();
   const wallet = useWallet();
   const market = useMarketDemo();
   const chain = getTokenChain(props.token);
   const pair = chain ? TOKEN_CHAINS[chain] : undefined;
-  if (wallet.address)
+  if (wallet.address && !realSession)
     return (
       <output aria-live="polite" className={styles.copy}>
         {tr("Trading is not connected for this wallet yet.")}
       </output>
     );
 
-  if (!chain || !demoTradeConfiguredForToken(props.token))
+  if (!chain || (!realSession && !demoTradeConfiguredForToken(props.token)))
     return (
       <output aria-live="polite" className={styles.copy}>
         {pair
@@ -207,7 +233,12 @@ export default function TokenTradeForm(
     <TradeSession
       {...props}
       chain={chain}
-      key={`${chain}:${props.token.id}:${props.token.symbol}:${props.direction}:${demo.sessionKey}:${demo.preview}:${demo.network}:${demo.authenticated}:${demo.tradeAvailability}:${market.generation}`}
+      key={
+        realSession
+          ? `testnet:${chain}:${props.token.testnet?.backendId}:${props.token.contractAddress}:${props.direction}`
+          : `${chain}:${props.token.id}:${props.token.symbol}:${props.direction}:${demo.sessionKey}:${demo.preview}:${demo.network}:${demo.authenticated}:${demo.tradeAvailability}:${market.generation}`
+      }
+      realSession={realSession}
     />
   );
 }
@@ -223,12 +254,24 @@ function TradeSession({
   onRequestHandoffFocus,
   onFocusRestored,
   chain,
-}: TradeFormProps & { direction: TradeDirection; chain: TokenChain }) {
-  const { t: tr } = useLocale();
+  realSession,
+}: TradeFormProps & {
+  direction: TradeDirection;
+  chain: TokenChain;
+  realSession: boolean;
+}) {
+  const { t: tr, locale } = useLocale();
 
   const demo = useLaunchpadDemo();
   const pair = TOKEN_CHAINS[chain];
-  const paymentSymbol = pair.paymentSymbol;
+  const wallet = useWallet();
+  const workspace = useTradeWorkspace();
+  const realBalances = workspace?.realBalances;
+  const realData = useTokenData();
+  const paymentSymbol = realSession
+    ? (realData.data?.paymentSymbol ?? realBalances?.paymentSymbol ?? "—")
+    : pair.paymentSymbol;
+  const account = realSession ? wallet.address : demo.account;
   const { allowed } = useAnimationPreferences();
   const reduceMotion = !allowed("updates");
   const { toast } = useToast();
@@ -243,7 +286,50 @@ function TradeSession({
     direction === "buy" && bondingPool
       ? curveCompletionAmount(bondingPool)
       : undefined;
-  const [stage, setStage] = useState<Stage>("entry");
+  const [demoStage, setStage] = useState<Stage>("entry");
+  const spendBalance = direction === "buy" ? balances.payment : balances.token;
+  const spendKnown =
+    !realSession ||
+    (direction === "buy" ? realBalances?.payment : realBalances?.token) !==
+      undefined;
+  const live = useTestnetTrade({
+    token,
+    amount,
+    direction,
+    enabled: realSession,
+    balanceReady: spendKnown,
+    slippageBps: workspace?.slippageBps ?? 50,
+    onSettled: realBalances?.refresh,
+  });
+  const stage = realSession ? live.stage : demoStage;
+  const impact =
+    stage === "entry" ? live.quotedPriceImpactPct : live.priceImpactPct;
+  const impactTone =
+    impact === undefined || impact < testnetTradePriceImpactWarningPct
+      ? "neutral"
+      : impact >= 15
+        ? "high"
+        : "caution";
+  const impactWarning =
+    impactTone === "high"
+      ? tr("High price impact. Consider a smaller amount.")
+      : impactTone === "caution"
+        ? tr("Elevated price impact. Review the amount.")
+        : undefined;
+  const setTradeLocked = workspace?.setTradeLocked;
+  const setTradeRoute = workspace?.setTradeRoute;
+  useLayoutEffect(() => {
+    setTradeLocked?.(realSession && stage !== "entry");
+  }, [realSession, stage, setTradeLocked]);
+  useEffect(() => () => setTradeLocked?.(false), [setTradeLocked]);
+  const route = live.quoteResult.quote
+    ? live.quoteResult.quote.route === "graduated"
+      ? "graduated"
+      : "curve"
+    : "unknown";
+  useLayoutEffect(() => {
+    if (realSession) setTradeRoute?.(route);
+  }, [realSession, route, setTradeRoute]);
   const [attempt, setAttempt] = useState<Attempt>();
   const [failure, setFailure] = useState("");
   const [gateOutcome, setGateOutcome] = useState<
@@ -272,8 +358,11 @@ function TradeSession({
     direction === "buy" ? formatPaymentAmount : formatTokenQuantity;
   const formatReceive =
     direction === "buy" ? formatTokenQuantity : formatPaymentAmount;
-  const spendBalance = direction === "buy" ? balances.payment : balances.token;
-  const amountError = tradeAmountError(amount, spendBalance);
+  const amountError = spendKnown
+    ? tradeAmountError(amount, spendBalance)
+    : amount && bridgeAmountToUnits(amount, 18) === undefined
+      ? tr("Enter a valid amount.")
+      : undefined;
   const inputError = rejectedAmount || (amount ? amountError : undefined);
   const clearInputRejection = () => {
     inputRejected.current = false;
@@ -286,12 +375,33 @@ function TradeSession({
     ]
       .filter(Boolean)
       .join(" ") || undefined;
-  const amountUnits = bridgeAmountToUnits(amount, DEMO_TRADE_DECIMALS);
+  const spendDecimals = realSession
+    ? direction === "buy"
+      ? realData.data?.paymentDecimals
+      : token.testnet?.decimals
+    : DEMO_TRADE_DECIMALS;
+  const percentageAmount = (percent: number) => {
+    if (!realSession) return tradeBalancePercentage(spendBalance, percent);
+    if (spendDecimals === undefined) return "";
+    const raw = bridgeAmountToUnits(spendBalance, spendDecimals);
+    return raw === undefined
+      ? ""
+      : bridgeAmountFromUnits(
+          (raw * BigInt(percent)) / BigInt(100),
+          spendDecimals,
+        );
+  };
+  const amountUnits = bridgeAmountToUnits(
+    amount,
+    spendDecimals ?? DEMO_TRADE_DECIMALS,
+  );
   const amountMatches = (value: string) =>
     amountUnits !== undefined &&
     amountUnits > BigInt(0) &&
-    amountUnits === bridgeAmountToUnits(value, DEMO_TRADE_DECIMALS);
+    amountUnits ===
+      bridgeAmountToUnits(value, spendDecimals ?? DEMO_TRADE_DECIMALS);
   const eligible =
+    !realSession &&
     demo.preview &&
     Boolean(demo.account) &&
     demo.network === chain &&
@@ -308,6 +418,7 @@ function TradeSession({
       : attempt?.quote.pool;
   const request = useMemo<DemoTradeRequest | undefined>(
     () =>
+      !realSession &&
       demo.preview &&
       demo.account &&
       demo.network === chain &&
@@ -328,6 +439,7 @@ function TradeSession({
           }
         : undefined,
     [
+      realSession,
       demo.account,
       demo.preview,
       demo.network,
@@ -345,10 +457,21 @@ function TradeSession({
       balances.token,
     ],
   );
-  const quote = useTradeQuote(request, demo.quoteOutcome);
+  const demoQuote = useTradeQuote(request, demo.quoteOutcome);
+  const quote = realSession ? live.quoteResult : demoQuote;
+  const balancePending = realSession && live.balancePending;
+  const quotePending =
+    quote.status === "loading" ||
+    (balancePending && Boolean(amountUnits) && !amountError);
+  const quoteProblem =
+    !balancePending && (quote.status === "error" || quote.status === "expired");
+  const quoteProblemMessage =
+    quote.status === "expired"
+      ? tr("Quote expired.")
+      : tr(quote.error || "Quote could not be loaded.");
   const receiveContext = JSON.stringify([
-    demo.sessionKey,
-    demo.account,
+    realSession ? "testnet" : demo.sessionKey,
+    account,
     chain,
     token.id,
     token.symbol,
@@ -359,17 +482,31 @@ function TradeSession({
   const [receivePreview, setReceivePreview] = useState<TradeReceivePreview>();
   const currentReceive = selectTradeReceivePreview(receivePreview, {
     contextKey: receiveContext,
-    valid: Boolean(request),
-    status: quote.status,
+    valid: realSession
+      ? Boolean(amountUnits && account && !amountError)
+      : Boolean(request),
+    status: quotePending ? "loading" : quote.status,
     amount: quote.quote?.receiveAmount,
   });
   if (currentReceive !== receivePreview) setReceivePreview(currentReceive);
-  const reviewed = attempt?.quote;
-  const approvalRequired = stage === "review" && attempt?.approvalRequired;
-  const approvalLimit = reviewed ? demoTradeApprovalLimit(reviewed) : "";
-  const reviewedProblem =
-    reviewed && request
-      ? demoTradeQuoteProblem(reviewed, request, clock)
+  const reviewed = realSession
+    ? live.reviewed && {
+        ...live.reviewed,
+        account: live.reviewed.input.account,
+      }
+    : attempt?.quote;
+  const approvalRequired =
+    stage === "review" &&
+    (realSession ? live.reviewed?.approvalRequired : attempt?.approvalRequired);
+  const approvalLimit = realSession
+    ? (live.reviewed?.amount ?? "")
+    : attempt
+      ? demoTradeApprovalLimit(attempt.quote)
+      : "";
+  const reviewedProblem = realSession
+    ? !live.reviewed
+    : attempt?.quote && request
+      ? demoTradeQuoteProblem(attempt.quote, request, clock)
       : "context";
   const pending = pendingStages.has(stage);
   const purchase = direction === "buy";
@@ -405,6 +542,32 @@ function TradeSession({
         outcome === "success" ? { src: token.image, alt: "" } : undefined,
     });
   };
+  const notifyLiveOutcome = useEffectEvent(() => {
+    if (!realSession) return;
+    if (stage === "success")
+      notifyOutcome("success", tr("Transaction confirmed."));
+    else if (stage === "approved")
+      toast({
+        id: `approval:${live.submission?.hash ?? reviewed?.createdAt}`,
+        title: "Approval confirmed",
+        description: purchase
+          ? "Confirm the purchase to finish your trade."
+          : "Confirm the sale to finish your trade.",
+        variant: "success",
+      });
+    else if (stage === "error" || stage === "rejected")
+      notifyOutcome(
+        stage === "rejected" ? "rejected" : "error",
+        tr(live.failure),
+      );
+  });
+  useEffect(() => {
+    if (
+      realSession &&
+      ["approved", "success", "error", "rejected"].includes(stage)
+    )
+      notifyLiveOutcome();
+  }, [realSession, stage]);
 
   useEffect(() => {
     const changed = previousStage.current !== stage;
@@ -432,14 +595,15 @@ function TradeSession({
 
   useEffect(() => {
     if (
-      !reviewed ||
+      realSession ||
+      !attempt?.quote ||
       ["entry", "success", "error", "rejected", "cancelled"].includes(stage)
     )
       return;
     setClock(Date.now());
     const timer = window.setInterval(() => setClock(Date.now()), 500);
     return () => window.clearInterval(timer);
-  }, [reviewed, stage]);
+  }, [attempt?.quote, stage, realSession]);
 
   const fail = (message: string, rejected: boolean) => {
     setFailure(message);
@@ -447,6 +611,7 @@ function TradeSession({
     notifyOutcome(rejected ? "rejected" : "error", message);
   };
   const finishPending = useEffectEvent(() => {
+    if (realSession) return;
     if (stage === "connecting") {
       onRequestHandoffFocus();
       demo.connectDemo();
@@ -524,20 +689,28 @@ function TradeSession({
   });
 
   useEffect(() => {
-    if (!pendingStages.has(stage)) return;
+    if (realSession || !pendingStages.has(stage)) return;
     const timer = window.setTimeout(
       () => finishPending(),
       stage === "confirming" ? 1600 : 1100,
     );
     return () => window.clearTimeout(timer);
-  }, [stage]);
+  }, [stage, realSession]);
 
   const backToEntry = () => {
+    if (realSession) {
+      live.reset();
+      return;
+    }
     setAttempt(undefined);
     setFailure("");
     setStage("entry");
   };
   const review = () => {
+    if (realSession) {
+      live.review();
+      return;
+    }
     if (inputRejected.current) {
       inputRef.current?.focus({ preventScroll: true });
       return;
@@ -557,41 +730,51 @@ function TradeSession({
     }
     if (
       !request ||
-      !quote.quote ||
-      quote.status !== "ready" ||
-      demoTradeQuoteProblem(quote.quote, request, Date.now())
+      !demoQuote.quote ||
+      demoQuote.status !== "ready" ||
+      demoTradeQuoteProblem(demoQuote.quote, request, Date.now())
     )
       return;
     setClock(Date.now());
     setAttempt({
-      quote: quote.quote,
+      quote: demoQuote.quote,
       outcome: demo.tradeOutcome,
-      approvalRequired: demo.prepareTradeAllowance(quote.quote),
+      approvalRequired: demo.prepareTradeAllowance(demoQuote.quote),
     });
     setStage("review");
   };
   const confirm = () => {
+    if (realSession) {
+      void live.confirm();
+      return;
+    }
     if (
       !demo.isAuthenticated() ||
-      !reviewed ||
+      !attempt?.quote ||
       !request ||
-      demoTradeQuoteProblem(reviewed, request, Date.now())
+      demoTradeQuoteProblem(attempt.quote, request, Date.now())
     ) {
       fail("This quote is no longer available. Request a new quote.", false);
       return;
     }
-    setStage(!demo.hasTradeAllowance(reviewed) ? "approval" : "submitting");
+    setStage(
+      !demo.hasTradeAllowance(attempt.quote) ? "approval" : "submitting",
+    );
   };
   const refreshQuote = () => {
     backToEntry();
     quote.refresh();
   };
   const approve = () => {
+    if (realSession) {
+      void live.approve();
+      return;
+    }
     if (
       !demo.isAuthenticated() ||
-      !reviewed ||
+      !attempt?.quote ||
       !request ||
-      demoTradeQuoteProblem(reviewed, request, Date.now())
+      demoTradeQuoteProblem(attempt.quote, request, Date.now())
     ) {
       fail("This quote is no longer available. Request a new quote.", false);
       return;
@@ -599,7 +782,7 @@ function TradeSession({
     setStage("approving");
   };
 
-  if (stage === "entry" && bondingPool?.completed)
+  if (!realSession && stage === "entry" && bondingPool?.completed)
     return (
       <div className={styles.status}>
         <p className={styles.copy}>
@@ -620,8 +803,9 @@ function TradeSession({
     );
 
   if (
-    demo.tradeAvailability === "migrating" ||
-    (demo.tradeAvailability === "legacy" && purchase)
+    !realSession &&
+    (demo.tradeAvailability === "migrating" ||
+      (demo.tradeAvailability === "legacy" && purchase))
   )
     return (
       <div className={styles.status}>
@@ -649,7 +833,7 @@ function TradeSession({
           }}
         >
           <div className={styles.entryFields}>
-            {!details?.priceUsdExact && (
+            {!details?.priceUsdExact && !realSession && (
               <p className={styles.copy}>
                 {tr("Trading opens when this token has a market price.")}
               </p>
@@ -659,16 +843,31 @@ function TradeSession({
                 <label htmlFor={inputId}>
                   {purchase ? tr("You pay") : tr("You sell")}
                 </label>
-                <span>
-                  {tr("Balance")}{" "}
-                  <strong>
-                    <AnimatedNumber
-                      value={
-                        demo.account ? (formatSpend(spendBalance) ?? "—") : "0"
-                      }
-                    />
-                  </strong>
-                </span>
+                <div className={styles.balance}>
+                  <span>{tr("Balance")}</span>
+                  {balancePending ? (
+                    <Skeleton className={styles.balanceSkeleton} />
+                  ) : (
+                    <strong>
+                      <AnimatedNumber
+                        value={
+                          realSession
+                            ? spendKnown
+                              ? (formatSpend(spendBalance) ?? "—")
+                              : "—"
+                            : demo.account
+                              ? (formatSpend(spendBalance) ?? "—")
+                              : "0"
+                        }
+                      />
+                    </strong>
+                  )}
+                  {realSession ? (
+                    <output className="sr-only">
+                      {balancePending ? tr("Loading balances…") : ""}
+                    </output>
+                  ) : null}
+                </div>
               </div>
               <div className={styles.amountRow}>
                 <NumericFormat
@@ -693,8 +892,13 @@ function TradeSession({
                     // change handler, never prop or blur normalization.
                     const limit = tradeAmountInputLimit(value, {
                       direction,
-                      balance:
-                        demo.preview && demo.account ? spendBalance : undefined,
+                      balance: realSession
+                        ? spendKnown
+                          ? spendBalance
+                          : undefined
+                        : demo.preview && demo.account
+                          ? spendBalance
+                          : undefined,
                       totalSupply: details?.totalSupply,
                     });
                     if (limit.allowed) {
@@ -737,13 +941,19 @@ function TradeSession({
                 />
 
                 <span className={styles.currency}>
-                  {purchase && chain === "assetchain" ? (
+                  {purchase && chain === "assetchain" && !realSession ? (
                     <Icon.xRWAIcon className="size-6" />
                   ) : (
                     <ImageComponent
                       alt=""
                       className="size-6 rounded-full"
-                      src={purchase ? pair.paymentIcon : token.image}
+                      src={
+                        purchase
+                          ? realSession
+                            ? undefined
+                            : pair.paymentIcon
+                          : token.image
+                      }
                     />
                   )}
                   {spendSymbol}
@@ -795,17 +1005,18 @@ function TradeSession({
                     value0: percent,
                   })}
                   aria-pressed={
-                    Boolean(demo.account) &&
-                    amountMatches(tradeBalancePercentage(spendBalance, percent))
+                    Boolean(account) &&
+                    spendKnown &&
+                    amountMatches(percentageAmount(percent))
                   }
-                  disabled={!demo.account}
+                  disabled={
+                    !account || !spendKnown || spendDecimals === undefined
+                  }
                   key={percent}
                   onClick={() => {
                     clearInputRejection();
                     setEditingAmount(undefined);
-                    onAmountChange(
-                      tradeBalancePercentage(spendBalance, percent),
-                    );
+                    onAmountChange(percentageAmount(percent));
                   }}
                   type="button"
                 >
@@ -832,12 +1043,12 @@ function TradeSession({
             )}
             <div className={styles.receiveField}>
               <span className={styles.receiveLabel}>
-                {quote.status === "loading" && currentReceive
+                {quotePending && (realSession || currentReceive)
                   ? tr("You receive · Updating…")
                   : tr("You receive")}
               </span>
               <output
-                aria-busy={quote.status === "loading" || undefined}
+                aria-busy={quotePending || undefined}
                 aria-live="polite"
                 className={styles.receiveValue}
               >
@@ -845,7 +1056,7 @@ function TradeSession({
                   value={
                     currentReceive
                       ? `≈ ${formatReceive(currentReceive.amount)}`
-                      : quote.status === "loading"
+                      : quotePending
                         ? "…"
                         : !amount
                           ? "0"
@@ -856,6 +1067,13 @@ function TradeSession({
                 <span className={styles.receiveSymbol}>{receiveSymbol}</span>
               </output>
             </div>
+            {realSession && impact !== undefined ? (
+              <output className={styles.impactCard} data-impact={impactTone}>
+                <span>{tr("Price impact")}</span>
+                <strong>{formatPriceImpact(impact, locale)}</strong>
+                {impactWarning && <small>{impactWarning}</small>}
+              </output>
+            ) : null}
             {details?.priceUsd !== undefined && (
               <div className={styles.rateRow}>
                 <span>1 {token.symbol}</span>
@@ -867,11 +1085,27 @@ function TradeSession({
                 {inputError}
               </p>
             ) : null}
-            {quote.status === "error" || quote.status === "expired" ? (
+            {quoteProblem && realSession ? (
+              <InfoNotice
+                pending={live.quoteResult.retryable}
+                role={live.quoteResult.retryable ? "status" : "alert"}
+                variant={live.quoteResult.retryable ? "info" : "warning"}
+              >
+                {quoteProblemMessage}
+                {live.quoteResult.refreshAvailable ? (
+                  <button
+                    className={styles.secondary}
+                    onClick={live.quoteResult.refresh}
+                    type="button"
+                  >
+                    {tr("Refresh quote")}
+                  </button>
+                ) : null}
+              </InfoNotice>
+            ) : null}
+            {quoteProblem && !realSession ? (
               <div className={styles.error} role="alert">
-                {quote.status === "expired"
-                  ? tr("Quote expired.")
-                  : quote.error}{" "}
+                {quoteProblemMessage}{" "}
                 <button
                   className={styles.secondary}
                   onClick={quote.refresh}
@@ -882,30 +1116,53 @@ function TradeSession({
               </div>
             ) : null}
           </div>
-          <Button
-            className="w-full"
-            disabled={
-              Boolean(rejectedAmount) ||
-              (eligible &&
-                (!quotePrice ||
-                  Boolean(amountError) ||
-                  quote.status !== "ready"))
-            }
-            type="submit"
-            variant={demo.account ? direction : "default"}
-          >
-            {!demo.account
-              ? tr("Connect Wallet")
-              : demo.network !== chain
-                ? tr("Switch wallet to {value0}", { value0: pair.name })
-                : !demo.authenticated
-                  ? tr(WALLET_AUTH_COPY.action)
-                  : !quotePrice
-                    ? tr("Waiting for market price")
-                    : purchase
-                      ? tr("Buy {value0}", { value0: token.symbol })
-                      : tr("Sell {value0}", { value0: token.symbol })}
-          </Button>
+          {realSession && !account ? (
+            <LaunchpadWalletControl buttonClassName="w-full" />
+          ) : (
+            <Button
+              className="w-full"
+              disabled={
+                (realSession &&
+                  !live.wrongNetwork &&
+                  (!spendKnown ||
+                    Boolean(amountError) ||
+                    quote.status !== "ready")) ||
+                Boolean(rejectedAmount) ||
+                (eligible &&
+                  (!quotePrice ||
+                    Boolean(amountError) ||
+                    quote.status !== "ready"))
+              }
+              onClick={
+                realSession && live.wrongNetwork
+                  ? (event) => {
+                      event.preventDefault();
+                      void live.switchNetwork();
+                    }
+                  : undefined
+              }
+              type="submit"
+              variant={account ? direction : "default"}
+            >
+              {realSession
+                ? live.wrongNetwork
+                  ? tr("Switch wallet to {value0}", { value0: pair.name })
+                  : purchase
+                    ? tr("Buy {value0}", { value0: token.symbol })
+                    : tr("Sell {value0}", { value0: token.symbol })
+                : !demo.account
+                  ? tr("Connect Wallet")
+                  : demo.network !== chain
+                    ? tr("Switch wallet to {value0}", { value0: pair.name })
+                    : !demo.authenticated
+                      ? tr(WALLET_AUTH_COPY.action)
+                      : !quotePrice
+                        ? tr("Waiting for market price")
+                        : purchase
+                          ? tr("Buy {value0}", { value0: token.symbol })
+                          : tr("Sell {value0}", { value0: token.symbol })}
+            </Button>
+          )}
         </form>
       </TradeStep>
     );
@@ -920,6 +1177,7 @@ function TradeSession({
     approval: tr("Approve {symbol}", { symbol: spendSymbol }),
     approving: tr("Waiting for approval…"),
     "approval-confirming": tr("Confirming approval…"),
+    "refreshing-quote": tr("Updating quote…"),
     approved: tr("Approval complete"),
     submitting: purchase ? tr("Confirm purchase") : tr("Confirm sale"),
     confirming: tr("Confirming transaction…"),
@@ -941,8 +1199,9 @@ function TradeSession({
     submitting: tr("Waiting for transaction confirmation in your wallet."),
     confirming: tr("Waiting for the transaction receipt."),
   };
-  const failureCopy =
-    failure === `The ${tradeName} was declined. Your balance is unchanged.`
+  const failureCopy = realSession
+    ? tr(live.failure)
+    : failure === `The ${tradeName} was declined. Your balance is unchanged.`
       ? purchase
         ? tr("The purchase was declined. Your balance is unchanged.")
         : tr("The sale was declined. Your balance is unchanged.")
@@ -955,6 +1214,31 @@ function TradeSession({
           : tr("The sale could not be submitted. Your balance is unchanged.")
         : tr(failure);
   const completed = stage === "success" || stage === "approved";
+  const summary =
+    reviewed && ["review", "approved", "success"].includes(stage)
+      ? reviewed
+      : undefined;
+  const transactionDetails =
+    realSession && live.submission && live.explorerUrl ? (
+      <div className={styles.hashRow}>
+        <dt>{tr("Transaction hash")}</dt>
+        <dd>
+          <a
+            aria-label={tr(
+              "View transaction {value0} on explorer (opens in a new tab)",
+              { value0: live.submission.hash },
+            )}
+            className={styles.hashLink}
+            href={live.explorerUrl}
+            rel="noopener noreferrer"
+            target="_blank"
+          >
+            {accountDisplay(live.submission.hash).shortAddress}
+            <ArrowRightUp aria-hidden="true" size={14} />
+          </a>
+        </dd>
+      </div>
+    ) : null;
   const failed = stage === "error" || stage === "rejected";
   const StatusIcon = pending
     ? RefreshCircle
@@ -988,7 +1272,7 @@ function TradeSession({
           {titles[stage]}
         </h3>
         <div aria-atomic="true" aria-live="polite">
-          {pending ? (
+          {pending && pendingCopy[stage] ? (
             <p className={styles.pending}>{pendingCopy[stage]}</p>
           ) : null}
           {stage === "network" ? (
@@ -1017,9 +1301,11 @@ function TradeSession({
                   {approvalLimit} {spendSymbol}
                 </TooltipContent>
               </Tooltip>{" "}
-              {tr(
-                "for this token’s trades. This finite limit is your current balance. Future trades reuse the remaining approval; each trade still needs confirmation.",
-              )}
+              {realSession
+                ? tr("for this trade.")
+                : tr(
+                    "for this token’s trades. This finite limit is your current balance. Future trades reuse the remaining approval; each trade still needs confirmation.",
+                  )}
             </p>
           ) : null}
           {stage === "approved" ? (
@@ -1041,45 +1327,99 @@ function TradeSession({
               {tr("The request was cancelled. Your balance is unchanged.")}
             </p>
           ) : null}
-          {stage === "success" && reviewed ? (
+          {stage === "success" &&
+          reviewed &&
+          (!realSession || live.result?.receivedAmount) ? (
             <p className={styles.successReceive}>
               <span>{tr("Received")}</span>
               <strong className={styles.amount}>
-                {formatReceive(reviewed.receiveAmount)} {receiveSymbol}
+                {formatReceive(
+                  realSession
+                    ? (live.result?.receivedAmount ?? "0")
+                    : reviewed.receiveAmount,
+                )}{" "}
+                {receiveSymbol}
               </strong>
-              <small>{tr("Added to your local demo balance.")}</small>
+              <small>
+                {realSession
+                  ? tr("Transaction confirmed.")
+                  : tr("Added to your local demo balance.")}
+              </small>
             </p>
           ) : null}
         </div>
       </header>
-      {reviewed && ["review", "approved", "success"].includes(stage) ? (
+      {summary ? (
         <dl className={styles.summary}>
           <div>
             <dt>{stage === "success" ? tr("Spent") : tr("You pay")}</dt>
             <dd>
-              {formatSpend(reviewed.amount)} {spendSymbol}
+              {formatSpend(
+                stage === "success" && realSession
+                  ? (live.result?.spentAmount ?? summary.amount)
+                  : summary.amount,
+              )}{" "}
+              {spendSymbol}
             </dd>
           </div>
           {stage !== "success" && (
             <div>
               <dt>{tr("You receive")}</dt>
               <dd className="font-semibold">
-                {formatReceive(reviewed.receiveAmount)} {receiveSymbol}
+                {formatReceive(summary.receiveAmount)} {receiveSymbol}
               </dd>
             </div>
           )}
           {stage !== "success" ? (
             <>
+              {realSession ? (
+                <div className={styles.impactCard} data-impact={impactTone}>
+                  <dt>{tr("Price impact")}</dt>
+                  <dd>
+                    {impact === undefined
+                      ? tr("Unavailable")
+                      : formatPriceImpact(impact, locale)}
+                  </dd>
+                  {impactWarning &&
+                    (stage === "review" || stage === "approved") && (
+                      <dd className={styles.impactHint}>{impactWarning}</dd>
+                    )}
+                </div>
+              ) : null}
               <div>
                 <dt>{tr("Minimum received")}</dt>
                 <dd>
-                  {formatReceive(reviewed.minimumReceived)} {receiveSymbol}
+                  {realSession ? (
+                    live.minimumReceived ? (
+                      `${formatReceive(live.minimumReceived)} ${receiveSymbol}`
+                    ) : (
+                      <Tooltip>
+                        <TooltipTrigger render={<span />} tabIndex={0}>
+                          {tr("No onchain minimum")}
+                        </TooltipTrigger>
+                        <TooltipContent>
+                          {tr(
+                            "Slippage protection is unavailable for this bonding curve. This contract accepts an amount only.",
+                          )}
+                        </TooltipContent>
+                      </Tooltip>
+                    )
+                  ) : (
+                    `${formatReceive(attempt?.quote.minimumReceived ?? "0")} ${receiveSymbol}`
+                  )}
                 </dd>
               </div>
               <div>
                 <dt>{tr("Fee")}</dt>
                 <dd>
-                  {formatPaymentAmount(reviewed.fee)} {reviewed.feeSymbol}
+                  {realSession && live.reviewed?.feeAmount === undefined
+                    ? "—"
+                    : formatPaymentAmount(
+                        realSession
+                          ? (live.reviewed?.feeAmount ?? "0")
+                          : (attempt?.quote.fee ?? "0"),
+                      )}{" "}
+                  {summary.feeSymbol}
                 </dd>
               </div>
             </>
@@ -1093,29 +1433,53 @@ function TradeSession({
             <dd>
               <Tooltip>
                 <TooltipTrigger render={<span />}>
-                  {accountDisplay(reviewed.account).shortAddress}
+                  {accountDisplay(summary.account).shortAddress}
                 </TooltipTrigger>
                 <TooltipContent>
-                  {accountDisplay(reviewed.account).shortAddress}
+                  {accountDisplay(summary.account).shortAddress}
                 </TooltipContent>
               </Tooltip>
             </dd>
           </div>
+          {transactionDetails}
         </dl>
+      ) : transactionDetails ? (
+        <dl className={styles.summary}>{transactionDetails}</dl>
       ) : null}
-      {reviewed && (stage === "review" || stage === "approved") ? (
+      {realSession && stage === "review" && live.quoteUpdated ? (
+        <output className={styles.notice}>
+          {tr("The quote changed. Review the new amounts before continuing.")}
+        </output>
+      ) : null}
+      {!realSession &&
+      attempt?.quote &&
+      (stage === "review" || stage === "approved") ? (
         <p aria-live="off" className={styles.notice}>
           {reviewedProblem
             ? tr("Quote expired or changed. Refresh before continuing.")
             : tr("Quote expires in {value0}s", {
                 value0: Math.max(
                   0,
-                  Math.ceil((reviewed.expiresAt - clock) / 1000),
+                  Math.ceil((attempt.quote.expiresAt - clock) / 1000),
                 ),
               })}
         </p>
       ) : null}
+      {realSession && live.storageFailed ? (
+        <p className={styles.notice}>
+          {tr("Keep this transaction hash to check its receipt.")}
+        </p>
+      ) : null}
       <div className={styles.actions}>
+        {realSession && live.submission && pending ? (
+          <Button
+            disabled={live.waiting}
+            onClick={() => void live.checkReceipt()}
+            variant={direction}
+          >
+            {tr("Check transaction")}
+          </Button>
+        ) : null}
         {stage === "network" ? (
           <Button
             onClick={() => {
@@ -1207,7 +1571,7 @@ function TradeSession({
               : tr("Try again")}
           </Button>
         ) : null}
-        {pending ? (
+        {pending && !realSession ? (
           <button
             className={styles.secondary}
             onClick={() => {
@@ -1221,7 +1585,8 @@ function TradeSession({
           >
             {tr("Cancel")}
           </button>
-        ) : !["error", "rejected", "cancelled", "success"].includes(stage) ? (
+        ) : !pending &&
+          !["error", "rejected", "cancelled", "success"].includes(stage) ? (
           <button
             className={styles.secondary}
             onClick={() => {

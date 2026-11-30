@@ -4,6 +4,7 @@ import {
   captureLaunchDraft,
   draftImageNeedsWrite,
   isEmptyLaunchDraft,
+  matchesSavedLaunchDraft,
   parseStoredLaunchDraft,
   restoreLaunchDraft,
 } from "../features/create/launch-draft-storage.ts";
@@ -212,6 +213,35 @@ test("interleaved tab metadata saves recheck the committed image revision atomic
   assert.equal(draftImageNeedsWrite(tabA, undefined), true);
   assert.equal(
     draftImageNeedsWrite(captureLaunchDraft(values()).draft, undefined),
+    false,
+  );
+});
+
+test("launch completion matches the saved draft without clearing another tab's changes", () => {
+  const image = new File(["art"], "token.png", { type: "image/png" });
+  const draft = captureLaunchDraft({ ...values(), name: "First", image }).draft;
+  const saved = {
+    ...draft,
+    image: { ...draft.image, revision: "test-image-0001" },
+  };
+  assert.equal(matchesSavedLaunchDraft(structuredClone(saved), saved), true);
+  assert.equal(matchesSavedLaunchDraft(undefined, saved), false);
+  assert.equal(
+    matchesSavedLaunchDraft(
+      { ...saved, fields: { ...saved.fields, name: "Second" } },
+      saved,
+    ),
+    false,
+  );
+  assert.equal(
+    matchesSavedLaunchDraft({ ...saved, unitDrafts: { token: "5" } }, saved),
+    false,
+  );
+  assert.equal(
+    matchesSavedLaunchDraft(
+      { ...saved, image: { ...saved.image, revision: "test-image-0002" } },
+      saved,
+    ),
     false,
   );
 });

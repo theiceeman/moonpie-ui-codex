@@ -13,11 +13,13 @@ import {
   type ReactElement,
   type RefObject,
   useCallback,
+  useEffect,
   useRef,
   useState,
 } from "react";
 import { useOptionalAnimationPreferences } from "@/components/layout/animation-preferences";
 import { useLocale } from "@/components/layout/locale-provider";
+import { AutoHeight } from "@/components/ui/auto-height";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -26,20 +28,35 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { InfoNotice } from "@/components/ui/info-notice";
 import { Input } from "@/components/ui/input";
 import { OverlayCloseButton } from "@/components/ui/overlay-close-button";
 import { PRODUCT_LINKS } from "@/constants/links";
+import { useRewardAccount } from "@/features/creator-reward/reward-session-provider";
+import { useExecutionMode } from "@/features/execution/launchpad-execution-boundary";
+import { useOptionalTestnetPortfolio } from "@/features/profile/testnet-portfolio-provider";
 import { cn } from "@/lib/utils";
+import type { WalletConnectionStep } from "@/lib/wallet/network";
 import {
   WALLET_OPTIONS,
   type WalletId,
   walletErrorMessage,
 } from "@/lib/wallet/provider";
+import { WALLET_AUTH_COPY } from "@/lib/wallet-auth-copy";
 import { ConnectedAccountControl } from "./connected-account-control";
+import styles from "./wallet-control.module.css";
 import { useWallet } from "./wallet-provider";
 
 type SelectionStage = "select" | "more";
-type Stage = SelectionStage | "request" | "error";
+type Stage = SelectionStage | "request" | "error" | "verify";
+const verificationTitles = {
+  confirming: WALLET_AUTH_COPY.pending,
+  verifying: WALLET_AUTH_COPY.verifying,
+  verified: WALLET_AUTH_COPY.verifying,
+  declined: WALLET_AUTH_COPY.declined,
+  cancelled: WALLET_AUTH_COPY.cancelled,
+  failed: WALLET_AUTH_COPY.failed,
+};
 
 function WalletIcon({ id, size = 32 }: { id: WalletId; size?: number }) {
   const option = WALLET_OPTIONS.find((wallet) => wallet.id === id);
@@ -54,6 +71,7 @@ function WalletIcon({ id, size = 32 }: { id: WalletId; size?: number }) {
           className="shrink-0 object-contain"
           height={artworkSize}
           src={option.icon}
+          style={{ width: artworkSize, height: artworkSize }}
           width={artworkSize}
         />
       </span>
@@ -65,17 +83,20 @@ function WalletIcon({ id, size = 32 }: { id: WalletId; size?: number }) {
 function WalletOption({
   option,
   detected,
+  disabled,
   onChoose,
 }: {
   option: (typeof WALLET_OPTIONS)[number];
   detected: boolean;
+  disabled?: boolean;
   onChoose: (id: WalletId) => void;
 }) {
   const { t: tr } = useLocale();
 
   return (
     <button
-      className="wallet-option group/wallet flex min-h-[54px] w-full shrink-0 items-center justify-between gap-2 rounded-full border border-border px-4 text-left focus-visible:outline-2 focus-visible:outline-ring"
+      className="wallet-option group/wallet flex min-h-[54px] w-full shrink-0 items-center justify-between gap-2 rounded-full border border-border px-4 text-left focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60"
+      disabled={disabled}
       onClick={() => onChoose(option.id)}
       type="button"
     >
@@ -88,6 +109,11 @@ function WalletOption({
           {detected && (
             <span className="rounded-full bg-(--success)/12 px-1.5 py-0.5 font-medium text-(--success-text) text-[10px] leading-none">
               {tr("Detected")}
+            </span>
+          )}
+          {disabled && (
+            <span className="text-muted-foreground text-xs">
+              {tr("Unavailable")}
             </span>
           )}
         </span>
@@ -119,54 +145,170 @@ export default function WalletControl({
   const { t: tr } = useLocale();
 
   const connectLabel = tr(disconnectedLabel ?? "Connect Wallet");
-  const { address, walletId, available, connect, cancelPending, disconnect } =
-    useWallet();
+  const mode = useExecutionMode();
+  const auth = useRewardAccount();
+  const portfolio = useOptionalTestnetPortfolio();
+  const liveBalance = portfolio?.snapshot?.portfolio;
+  const {
+    address,
+    walletId,
+    available,
+    connect,
+    cancelPending,
+    disconnect,
+    requiredNetwork,
+    networkMismatch,
+    connecting,
+    walletConnectAvailable,
+  } = useWallet();
   const [open, setOpen] = useState(false);
   const [stage, setStage] = useState<Stage>("select");
   const [selected, setSelected] = useState<WalletId>("metamask");
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
+  const [step, setStep] = useState<WalletConnectionStep>("requesting-accounts");
+  const [direction, setDirection] = useState(1);
+  const [pairingUri, setPairingUri] = useState<string>();
+  const [qrImage, setQrImage] = useState<string>();
+  const [copied, setCopied] = useState(false);
+  const [verificationId, setVerificationId] = useState<number>();
+  const verification =
+    auth?.connectionVerification?.id === verificationId
+      ? auth?.connectionVerification?.status
+      : undefined;
+  const requestId = useRef(0);
   const selectionStage = useRef<SelectionStage>("select");
   const animation = useOptionalAnimationPreferences();
   const reduceMotion = useReducedMotion();
   const internalTriggerRef = useRef<HTMLButtonElement>(null);
   const triggerRef = controlRef ?? internalTriggerRef;
+  useEffect(() => {
+    if (stage === "verify" && verification === "verified") setOpen(false);
+  }, [stage, verification]);
   const focusStageTitle = useCallback((node: HTMLElement | null) => {
-    node?.closest(".wallet-flow")?.scrollTo({ top: 0, behavior: "instant" });
+    node
+      ?.closest('[data-slot="dialog-popup"]')
+      ?.scrollTo({ top: 0, behavior: "instant" });
     node?.focus({ preventScroll: true });
   }, []);
 
+  useEffect(() => {
+    setQrImage(undefined);
+    if (!pairingUri) return;
+    let active = true;
+    void import("qrcode")
+      .then((qr) => qr.toDataURL(pairingUri, { width: 184, margin: 2 }))
+      .then((data) => {
+        if (active) setQrImage(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [pairingUri]);
+
+  const go = (next: Stage, back = false) => {
+    setDirection(back ? -1 : 1);
+    setStage(next);
+  };
+  const backToWallets = () => {
+    requestId.current++;
+    cancelPending();
+    setPairingUri(undefined);
+    go(selectionStage.current, true);
+  };
+
   const choose = async (id: WalletId, origin?: SelectionStage) => {
+    if (mode === "mainnet") return;
     if (origin) selectionStage.current = origin;
+    const attempt = ++requestId.current;
+    setVerificationId(undefined);
+    setPairingUri(undefined);
+    setCopied(false);
     setSelected(id);
-    if (!available[id]) {
+    if (id === "walletconnect" ? !walletConnectAvailable : !available[id]) {
       setMessage(
         `${WALLET_OPTIONS.find((option) => option.id === id)?.name} was not found in this browser.`,
       );
-      setStage("error");
+      go("error");
       return;
     }
-    setStage("request");
+    setStep("requesting-accounts");
+    go("request");
     try {
-      await connect(id);
-      setOpen(false);
+      const verification = await connect(id, {
+        verifyOwnership: mode === "testnet" && !address && Boolean(auth),
+        onStep: (next) => {
+          if (attempt === requestId.current) setStep(next);
+        },
+        onPairingUri: (uri) => {
+          if (attempt === requestId.current) setPairingUri(uri);
+        },
+      });
+      if (attempt === requestId.current) {
+        setPairingUri(undefined);
+        if (verification === undefined) setOpen(false);
+        else {
+          setVerificationId(verification);
+          go("verify");
+        }
+      }
     } catch (error) {
+      if (attempt !== requestId.current) return;
       if (
         error instanceof Error &&
         error.message === "wallet-request-cancelled"
-      )
+      ) {
+        backToWallets();
         return;
+      }
       setMessage(walletErrorMessage(error));
-      setStage("error");
+      setPairingUri(undefined);
+      go("error");
     }
   };
 
   const selectedOption = WALLET_OPTIONS.find(
     (option) => option.id === selected,
   );
-  const visibleWallets = WALLET_OPTIONS.filter((option) =>
-    option.name.toLowerCase().includes(search.trim().toLowerCase()),
+  const extraWallets = WALLET_OPTIONS.slice(3).filter(
+    (option) => mode === "testnet" || option.id !== "walletconnect",
   );
+  const query = search.trim().toLowerCase();
+  const visibleWallets = query
+    ? [...WALLET_OPTIONS.slice(0, 3), ...extraWallets].filter((option) =>
+        option.name.toLowerCase().includes(query),
+      )
+    : extraWallets;
+  const previewWallets = ["walletconnect", "trust", "rabby", "coinbase"]
+    .flatMap((id) => extraWallets.filter((option) => option.id === id))
+    .slice(0, 3);
+  const retryable =
+    selected === "walletconnect"
+      ? walletConnectAvailable
+      : Boolean(available[selected]);
+  const verificationMessage =
+    verification === "declined"
+      ? "The wallet verification request was declined."
+      : verification === "cancelled"
+        ? "The selected wallet changed. Verify your current wallet again."
+        : verification === "failed"
+          ? "Wallet verification could not be completed. Try again."
+          : undefined;
+  const statusTitle =
+    stage === "error"
+      ? "Wallet connection error"
+      : stage === "verify"
+        ? verificationTitles[verification ?? "verifying"]
+        : pairingUri
+          ? "WalletConnect"
+          : step === "adding-network"
+            ? "Adding network…"
+            : step === "switching-network"
+              ? "Switching wallet network…"
+              : "Requesting connection";
+  const statusLabel =
+    statusTitle === "WalletConnect" ? statusTitle : tr(statusTitle);
   const stageMotion =
     reduceMotion || animation?.allowed("entrances") === false
       ? {
@@ -176,24 +318,90 @@ export default function WalletControl({
           transition: { duration: 0 },
         }
       : {
-          initial: { opacity: 0 },
-          animate: { opacity: 1 },
-          exit: { opacity: 0 },
-          transition: { duration: 0.18 },
+          custom: direction,
+          initial: "enter",
+          animate: "settled",
+          exit: "exit",
+          variants: {
+            enter: (motionDirection: number) => ({
+              x: `${100 * motionDirection}%`,
+            }),
+            settled: { x: 0 },
+            exit: (motionDirection: number) => ({
+              x: `${-100 * motionDirection}%`,
+              pointerEvents: "none" as const,
+            }),
+          },
+          transition: { duration: 0.28, ease: [0.22, 1, 0.36, 1] as const },
         };
 
+  if (mode === "mainnet")
+    return (
+      <Button
+        className={buttonClassName}
+        disabled
+        size={buttonSize}
+        type="button"
+      >
+        {tr("Mainnet is not enabled")}
+      </Button>
+    );
   return (
     <>
       {address && walletId ? (
-        <ConnectedAccountControl
-          address={address}
-          buttonClassName={buttonClassName}
-          buttonSize={buttonSize}
-          compactOnMobile={compactOnMobile}
-          onDisconnect={disconnect}
-          triggerRef={triggerRef}
-          walletId={walletId}
-        />
+        <span className="inline-flex shrink-0 items-center gap-2">
+          <ConnectedAccountControl
+            address={address}
+            buttonClassName={buttonClassName}
+            buttonSize={buttonSize}
+            compactOnMobile={compactOnMobile}
+            onDisconnect={disconnect}
+            portfolio={
+              mode === "testnet" &&
+              portfolio?.account === address.toLowerCase() &&
+              liveBalance?.source === "live"
+                ? {
+                    ...liveBalance,
+                    performance24h: portfolio.history?.portfolio,
+                  }
+                : undefined
+            }
+            triggerRef={triggerRef}
+            walletId={walletId}
+          />
+          {networkMismatch && (
+            <Button
+              aria-expanded={open}
+              aria-haspopup="dialog"
+              aria-label={tr("Switch wallet to {network}", {
+                network: requiredNetwork?.chainName ?? tr("Network"),
+              })}
+              className={cn(
+                buttonClassName,
+                compactOnMobile &&
+                  "max-sm:size-9 max-sm:justify-center max-sm:px-0",
+              )}
+              disabled={connecting}
+              onClick={() => {
+                setOpen(true);
+                void choose(walletId);
+              }}
+              size={buttonSize}
+            >
+              {compactOnMobile && (
+                <ArrowRight
+                  aria-hidden="true"
+                  className="size-[18px] sm:hidden"
+                />
+              )}
+              <span className={compactOnMobile ? "max-sm:hidden" : undefined}>
+                {connecting
+                  ? tr("Switching wallet network…")
+                  : tr("Select network")}
+              </span>
+            </Button>
+          )}
+        </span>
       ) : (
         <Button
           aria-expanded={open}
@@ -226,6 +434,8 @@ export default function WalletControl({
         onOpenChange={(next) => {
           setOpen(next);
           if (!next) {
+            requestId.current++;
+            setPairingUri(undefined);
             cancelPending();
           }
         }}
@@ -239,7 +449,17 @@ export default function WalletControl({
         open={open}
       >
         <DialogContent
-          className="wallet-dialog w-[min(453px,calc(100vw-2rem))] rounded-(--radius-panel) border border-border bg-card text-card-foreground"
+          aria-label={
+            stage === "select"
+              ? tr("Connect Wallet")
+              : stage === "more"
+                ? tr("More wallets")
+                : statusLabel
+          }
+          className={cn(
+            "wallet-dialog w-[min(453px,calc(100vw-2rem))] rounded-(--radius-panel) border border-border bg-card text-card-foreground",
+            styles.popup,
+          )}
           finalFocus={triggerRef}
           mobileSheet
         >
@@ -248,11 +468,15 @@ export default function WalletControl({
             className="mx-auto mt-3 h-1 w-9 shrink-0 rounded-full bg-foreground/25 md:hidden"
           />
 
-          <div className="wallet-flow no-scrollbar">
-            <AnimatePresence initial={false} mode="wait">
+          <AutoHeight className={styles.flow}>
+            <AnimatePresence
+              custom={direction}
+              initial={false}
+              mode="popLayout"
+            >
               {stage === "select" ? (
                 <motion.div
-                  className="flex min-h-[430px] flex-col px-6 pt-6 pb-[max(20px,env(safe-area-inset-bottom))] md:px-[30px]"
+                  className="flex flex-col px-6 pt-6 pb-[max(20px,env(safe-area-inset-bottom))] md:px-[30px]"
                   key="select"
                   {...stageMotion}
                 >
@@ -287,15 +511,36 @@ export default function WalletControl({
                       />
                     ))}
                     <button
-                      className="mx-auto inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2 font-medium text-card-foreground/70 text-sm transition-colors hover:text-card-foreground focus-visible:outline-2 focus-visible:outline-ring"
-                      onClick={() => setStage("more")}
+                      className={cn(
+                        "wallet-option flex min-h-[54px] w-full items-center justify-between gap-3 rounded-full border border-border px-4 text-left font-medium text-sm focus-visible:outline-2 focus-visible:outline-ring",
+                        styles.moreRow,
+                      )}
+                      onClick={() => go("more")}
                       type="button"
                     >
-                      {tr("More wallets")}
-                      <ArrowRight aria-hidden="true" size={16} />
+                      <span className="flex min-w-0 items-center gap-2.5">
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex shrink-0 gap-1"
+                        >
+                          {previewWallets.map((option) => (
+                            <WalletIcon
+                              id={option.id}
+                              key={option.id}
+                              size={22}
+                            />
+                          ))}
+                        </span>
+                        <span>{tr("More wallets")}</span>
+                      </span>
+                      <ArrowRight
+                        aria-hidden="true"
+                        className="wallet-option-arrow shrink-0"
+                        size={16}
+                      />
                     </button>
                   </div>
-                  <p className="mx-auto mt-auto pt-4 text-center text-[11px] text-muted-foreground leading-[1.35]">
+                  <p className="mx-auto pt-5 text-center text-[11px] text-muted-foreground leading-[1.35]">
                     {tr("By connecting a wallet, you agree to MoonPie's")}{" "}
                     <a
                       className="underline underline-offset-2 hover:text-card-foreground"
@@ -310,16 +555,16 @@ export default function WalletControl({
                 </motion.div>
               ) : stage === "more" ? (
                 <motion.div
-                  className="flex h-[430px] flex-col px-6 pt-6 pb-[max(20px,env(safe-area-inset-bottom))] md:px-[30px]"
+                  className="flex flex-col px-6 pt-6 pb-[max(20px,env(safe-area-inset-bottom))] md:px-[30px]"
                   key="more"
                   {...stageMotion}
                 >
                   <div className="flex items-center gap-3">
                     <Button
                       aria-label={tr("Back to wallet selection")}
-                      onClick={() => setStage("select")}
+                      onClick={() => go("select", true)}
                       size="icon"
-                      variant="ghost"
+                      variant="secondary"
                     >
                       <ArrowLeft aria-hidden="true" size={20} />
                     </Button>
@@ -358,12 +603,16 @@ export default function WalletControl({
                       value={search}
                     />
                   </div>
-                  <div className="mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
+                  <div className="mt-4">
                     <ul className="grid list-none gap-[10px] p-0">
                       {visibleWallets.map((option) => (
                         <li key={option.id}>
                           <WalletOption
                             detected={Boolean(available[option.id])}
+                            disabled={
+                              option.id === "walletconnect" &&
+                              !walletConnectAvailable
+                            }
                             onChoose={(id) => void choose(id, "more")}
                             option={option}
                           />
@@ -379,7 +628,7 @@ export default function WalletControl({
                 </motion.div>
               ) : (
                 <motion.div
-                  className="relative flex min-h-[430px] flex-col items-center justify-center px-7 text-center"
+                  className={styles.statusPanel}
                   key={stage}
                   {...stageMotion}
                 >
@@ -393,16 +642,27 @@ export default function WalletControl({
                   />
 
                   <DialogTitle
-                    className="sr-only"
+                    aria-live="polite"
+                    className="font-semibold text-card-foreground text-xl outline-none"
                     ref={focusStageTitle}
                     tabIndex={-1}
                   >
-                    {stage === "request"
-                      ? tr("Requesting connection")
-                      : tr("Wallet connection error")}
+                    {statusLabel}
                   </DialogTitle>
-                  <div className="relative mb-6 flex size-28 items-center justify-center rounded-full border border-border">
-                    <WalletIcon id={selected} size={75} />
+                  <div
+                    className={cn(styles.statusMark, "order-first")}
+                    data-motion-disabled={
+                      Boolean(
+                        reduceMotion || animation?.allowed("updates") === false,
+                      ) || undefined
+                    }
+                    data-pending={
+                      stage === "request" ||
+                      (stage === "verify" && !verificationMessage) ||
+                      undefined
+                    }
+                  >
+                    <WalletIcon id={selected} size={66} />
                     <span className="absolute right-[-4px] bottom-[-6px] flex size-10 items-center justify-center rounded-full border-2 border-card bg-muted">
                       <Image
                         alt=""
@@ -412,62 +672,105 @@ export default function WalletControl({
                       />
                     </span>
                   </div>
-                  <p
-                    aria-live="polite"
-                    className="font-semibold text-base text-card-foreground tracking-[0.16px]"
-                    data-launchpad-heading
-                  >
-                    {stage === "request"
-                      ? tr("Requesting Connection")
-                      : tr("Request Error")}
-                  </p>
-                  <DialogDescription className="mt-2 max-w-[280px] text-[13px] text-muted-foreground leading-[1.35]">
-                    {stage === "request"
-                      ? tr("Open {value0} to connect your wallet.", {
-                          value0: selectedOption?.name ?? tr("Wallet"),
-                        })
-                      : tr(message)}
-                  </DialogDescription>
-                  {stage === "error" && (
-                    <button
-                      className="mt-4 font-medium text-card-foreground text-xs underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
-                      onClick={() =>
-                        available[selected]
-                          ? void choose(selected)
-                          : window.open(
-                              selectedOption?.installUrl,
-                              "_blank",
-                              "noopener,noreferrer",
-                            )
-                      }
-                      type="button"
-                    >
-                      {available[selected]
-                        ? tr("Try again")
-                        : tr("Get {value0}", {
-                            value0: selectedOption?.name ?? tr("Wallet"),
-                          })}
-                    </button>
-                  )}
-                  <button
-                    aria-label={
-                      selectionStage.current === "more"
-                        ? tr("Back to more wallets")
-                        : tr("Back to wallet selection")
+                  <DialogDescription
+                    className={
+                      stage === "error" || verificationMessage
+                        ? "mt-3 max-w-[320px] text-left"
+                        : "mt-2 max-w-[280px] text-[13px] text-muted-foreground leading-[1.35]"
                     }
-                    className="absolute bottom-[30px] flex size-[35px] items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-ring"
-                    onClick={() => {
-                      cancelPending();
-                      setStage(selectionStage.current);
-                    }}
-                    type="button"
+                    render={
+                      stage === "error" || verificationMessage ? (
+                        <InfoNotice variant="warning" />
+                      ) : undefined
+                    }
                   >
-                    <ArrowLeft aria-hidden="true" size={24} />
-                  </button>
+                    {stage === "error"
+                      ? tr(message)
+                      : stage === "verify"
+                        ? tr(verificationMessage ?? WALLET_AUTH_COPY.prompt)
+                        : pairingUri
+                          ? tr("Scan this code with your wallet.")
+                          : selected === "walletconnect" ||
+                              step === "adding-network" ||
+                              step === "switching-network" ||
+                              step === "checking-connection"
+                            ? (requiredNetwork?.chainName ??
+                              selectedOption?.name)
+                            : tr("Open {value0} to connect your wallet.", {
+                                value0: selectedOption?.name ?? tr("Wallet"),
+                              })}
+                  </DialogDescription>
+                  {stage === "request" && pairingUri && qrImage && (
+                    <div className={styles.qr}>
+                      <Image
+                        alt={tr("WalletConnect QR code")}
+                        height={184}
+                        src={qrImage}
+                        unoptimized
+                        width={184}
+                      />
+                    </div>
+                  )}
+                  <div className={styles.actions}>
+                    {stage === "verify" ? (
+                      <DialogClose
+                        render={<Button size="sm" variant="secondary" />}
+                      >
+                        {tr(verificationMessage ? "Continue" : "Close")}
+                      </DialogClose>
+                    ) : (
+                      <Button
+                        aria-label={tr(
+                          selectionStage.current === "more"
+                            ? "Back to more wallets"
+                            : "Back to wallet selection",
+                        )}
+                        onClick={backToWallets}
+                        size="sm"
+                        variant="secondary"
+                      >
+                        <ArrowLeft aria-hidden="true" size={16} />
+                        {tr("Back")}
+                      </Button>
+                    )}
+                    {stage === "error" && (
+                      <Button
+                        onClick={() =>
+                          retryable
+                            ? void choose(selected)
+                            : window.open(
+                                selectedOption?.installUrl,
+                                "_blank",
+                                "noopener,noreferrer",
+                              )
+                        }
+                        size="sm"
+                      >
+                        {retryable
+                          ? tr("Try again")
+                          : tr("Get {value0}", {
+                              value0: selectedOption?.name ?? tr("Wallet"),
+                            })}
+                      </Button>
+                    )}
+                    {stage === "request" && pairingUri && (
+                      <Button
+                        onClick={() =>
+                          void navigator.clipboard
+                            .writeText(pairingUri)
+                            .then(() => setCopied(true))
+                            .catch(() => {})
+                        }
+                        size="sm"
+                      >
+                        {tr(copied ? "Copied" : "Copy link")}
+                      </Button>
+                    )}
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>
-          </div>
+          </AutoHeight>
         </DialogContent>
       </Dialog>
     </>

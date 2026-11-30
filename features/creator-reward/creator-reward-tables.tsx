@@ -16,6 +16,8 @@ import Link from "@/components/layout/navigation-link";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LoadingRegion } from "@/components/ui/page-loading";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tab";
 import { TabPanels } from "@/components/ui/tab-panels";
 import {
@@ -92,6 +94,20 @@ export function CreatorRewardTables({
   const { t: tr, locale } = useLocale();
 
   const rewards = useCreatorReward();
+  const privateData = rewards.privateSnapshot;
+  const referralsUnavailable =
+    rewards.loadState === "unavailable" ||
+    (rewards.loadState === "error" && !privateData) ||
+    privateData?.referralsState === "error";
+  const claimsUnavailable =
+    rewards.loadState === "unavailable" ||
+    (rewards.loadState === "error" && !privateData) ||
+    privateData?.claimsState === "error";
+  const publicState = rewards.publicLoadState ?? rewards.loadState;
+  const unavailable =
+    (publicState === "unavailable" || publicState === "error") &&
+    !rewards.leaderboard.length;
+  const pending = publicState === "loading";
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   const search = query.trim().toLowerCase();
@@ -119,7 +135,11 @@ export function CreatorRewardTables({
         <div>
           <h2 id="community-title">{tr("Community activity")}</h2>
           <p className={styles.small}>
-            {tr("All-time referral activity, in one view.")}
+            {tr(
+              rewards.publicScope
+                ? "Programme-wide referral activity from the testnet reward service."
+                : "All-time referral activity, in one view.",
+            )}
           </p>
         </div>
         <span className={styles.tag}>{tr("All-time")}</span>
@@ -146,13 +166,16 @@ export function CreatorRewardTables({
           <TabsContent value="leaderboard">
             <div className={styles.tableToolbar}>
               <p className={styles.small}>
-                {filtered.length}{" "}
-                {filtered.length === 1 ? tr("member") : tr("members")}
+                {unavailable || pending ? "—" : filtered.length}{" "}
+                {!unavailable && filtered.length === 1
+                  ? tr("member")
+                  : tr("members")}
               </p>
               <div className={styles.search}>
                 <Magnifer aria-hidden="true" size={17} />
                 <Input
                   aria-label={tr("Search leaderboard by wallet or name")}
+                  disabled={unavailable || pending}
                   onChange={(event) => {
                     setQuery(event.target.value);
                     setPage(0);
@@ -163,7 +186,9 @@ export function CreatorRewardTables({
                 />
               </div>
             </div>
-            {rows.length ? (
+            {unavailable || pending ? (
+              <RewardUnavailableTable kind="leaderboard" pending={pending} />
+            ) : rows.length ? (
               <LeaderboardTable rows={rows} />
             ) : (
               <RewardEmpty
@@ -181,20 +206,31 @@ export function CreatorRewardTables({
                 }
               />
             )}
-            {!!filtered.length && (
+            {rewards.publicLoadState === "error" ||
+            rewards.publicComplete === false ||
+            (rewards.publicOmitted ?? 0) > 0 ? (
+              <output className={styles.small}>
+                {tr("Some community rankings could not be verified.")}{" "}
+                <Button onClick={rewards.refresh} size="sm" variant="ghost">
+                  {tr("Try again")}
+                </Button>
+              </output>
+            ) : null}
+            {(!!filtered.length || unavailable) && (
               <nav
                 aria-label={tr("Leaderboard pagination")}
                 className={styles.pagination}
               >
                 <span>
-                  {currentPage * pageSize + 1}–
-                  {Math.min((currentPage + 1) * pageSize, filtered.length)}
-                  {tr(" of")} {filtered.length}
+                  {unavailable
+                    ? "—"
+                    : `${currentPage * pageSize + 1}–${Math.min((currentPage + 1) * pageSize, filtered.length)}`}
+                  {tr(" of")} {unavailable ? "—" : filtered.length}
                 </span>
                 <div>
                   <Button
                     aria-label={tr("Previous leaderboard page")}
-                    disabled={currentPage === 0}
+                    disabled={unavailable || currentPage === 0}
                     onClick={() => setPage(currentPage - 1)}
                     size="icon"
                     variant="ghost"
@@ -205,11 +241,11 @@ export function CreatorRewardTables({
                     {tr("Page ")}
                     {currentPage + 1}
                     {tr(" of ")}
-                    {pages}
+                    {unavailable ? "—" : pages}
                   </span>
                   <Button
                     aria-label={tr("Next leaderboard page")}
-                    disabled={currentPage + 1 >= pages}
+                    disabled={unavailable || currentPage + 1 >= pages}
                     onClick={() => setPage(currentPage + 1)}
                     size="icon"
                     variant="ghost"
@@ -221,7 +257,13 @@ export function CreatorRewardTables({
             )}
           </TabsContent>
           <TabsContent value="referrals">
-            {!data ? (
+            {referralsUnavailable ||
+            (rewards.loadState === "loading" && !data) ? (
+              <RewardUnavailableTable
+                kind="referrals"
+                pending={rewards.loadState === "loading"}
+              />
+            ) : !data ? (
               <RewardEmpty
                 description={
                   rewards.account
@@ -248,7 +290,11 @@ export function CreatorRewardTables({
             ) : (
               <table className={styles.dataTable} data-kind="referrals">
                 <caption className="sr-only">
-                  {tr("Your sample referrals and revenue in xRWA")}
+                  {tr(
+                    rewards.source === "demo"
+                      ? "Your sample referrals and revenue in xRWA"
+                      : "Your referrals and revenue",
+                  )}
                 </caption>
                 <thead>
                   <tr>
@@ -280,17 +326,21 @@ export function CreatorRewardTables({
                       </td>
                       <td data-label="Trading volume">
                         {formatRewardAmount(row.allTimeTradingVolume)}{" "}
-                        <small>xRWA</small>
+                        <small>{tr(rewards.unit)}</small>
                       </td>
                       <td data-label="Tier">
-                        <span className={styles.tier}>{row.tier.name}</span>
+                        <span className={styles.tier}>
+                          {row.tier?.name ?? "—"}
+                        </span>
                       </td>
                       <td data-label="Your fee share">
-                        {row.tier.percentage_for_referrer}%
+                        {row.tier
+                          ? `${row.tier.percentage_for_referrer}%`
+                          : "—"}
                       </td>
                       <td data-label="Revenue">
                         {formatRewardAmount(row.totalRevenueEarnedForReferrer)}{" "}
-                        <small>xRWA</small>
+                        <small>{tr(rewards.unit)}</small>
                       </td>
                     </tr>
                   ))}
@@ -299,7 +349,12 @@ export function CreatorRewardTables({
             )}
           </TabsContent>
           <TabsContent value="claims">
-            {!data ? (
+            {claimsUnavailable || (rewards.loadState === "loading" && !data) ? (
+              <RewardUnavailableTable
+                kind="claims"
+                pending={rewards.loadState === "loading"}
+              />
+            ) : !data ? (
               <RewardEmpty
                 description={
                   rewards.account
@@ -320,7 +375,11 @@ export function CreatorRewardTables({
             ) : (
               <table className={styles.dataTable} data-kind="claims">
                 <caption className="sr-only">
-                  {tr("Confirmed sample reward claims in xRWA")}
+                  {tr(
+                    rewards.source === "demo"
+                      ? "Confirmed sample reward claims in xRWA"
+                      : "Recorded reward claims",
+                  )}
                 </caption>
                 <thead>
                   <tr>
@@ -340,11 +399,16 @@ export function CreatorRewardTables({
                         }).format(row.createdAt)}
                       </td>
                       <td data-label="Amount">
-                        {formatRewardAmount(row.amount)} <small>xRWA</small>
+                        {formatRewardAmount(row.amount)}{" "}
+                        <small>{tr(rewards.unit)}</small>
                       </td>
                       <td data-label="Status">
                         <span className={styles.validity} data-valid>
-                          {tr("Confirmed")}
+                          {tr(
+                            row.status === "confirmed"
+                              ? "Confirmed"
+                              : "Recorded",
+                          )}
                         </span>
                       </td>
                       <td
@@ -365,6 +429,94 @@ export function CreatorRewardTables({
         </TabPanels>
       </Tabs>
     </section>
+  );
+}
+
+/** Preserve each table's columns without reporting unavailable records as empty. */
+function RewardUnavailableTable({
+  kind,
+  pending = false,
+}: {
+  kind: "leaderboard" | "referrals" | "claims";
+  pending?: boolean;
+}) {
+  const { t: tr } = useLocale();
+  const { account, refresh, walletAuthenticated } = useCreatorReward();
+  const headings = {
+    leaderboard: [
+      "Rank",
+      "Member",
+      "Valid referrals",
+      "Referral volume",
+      "Referral revenue",
+    ],
+    referrals: [
+      "Referred member",
+      "Trading volume",
+      "Tier",
+      "Your fee share",
+      "Revenue",
+    ],
+    claims: ["Date", "Amount", "Status", "Transaction hash"],
+  }[kind];
+  const title =
+    kind === "leaderboard"
+      ? "Community rankings are currently unavailable."
+      : kind === "referrals"
+        ? "Referral details unavailable"
+        : "Your reward history";
+  const description =
+    kind === "leaderboard"
+      ? "Rankings will appear when the reward service is connected for this environment."
+      : kind === "referrals"
+        ? account
+          ? "Your private referral details will appear when the reward service is available."
+          : "Connect and verify your wallet to view your referrals."
+        : account
+          ? "Your claim history will appear when the reward service is available."
+          : "Connect your wallet to view your own claims.";
+  return (
+    <table className={styles.dataTable} data-kind={kind}>
+      <thead>
+        <tr>
+          {headings.map((heading) => (
+            <th key={heading} scope="col">
+              {tr(heading)}
+            </th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        <tr data-unavailable>
+          <td colSpan={headings.length}>
+            {pending ? (
+              <LoadingRegion
+                label={tr(
+                  kind === "leaderboard"
+                    ? "Loading community rankings…"
+                    : kind === "referrals"
+                      ? "Loading referrals…"
+                      : "Loading claim history…",
+                )}
+              >
+                <Skeleton className="my-3 h-10 rounded-xl" />
+                <Skeleton className="my-3 h-10 rounded-xl" />
+                <Skeleton className="my-3 h-10 rounded-xl" />
+              </LoadingRegion>
+            ) : (
+              <>
+                <RewardEmpty description={tr(description)} title={tr(title)} />
+                {walletAuthenticated && kind !== "leaderboard" && (
+                  <Button onClick={refresh} size="sm" variant="ghost">
+                    {tr("Try again")}
+                  </Button>
+                )}
+              </>
+            )}
+          </td>
+        </tr>
+      </tbody>
+    </table>
   );
 }
 
@@ -428,12 +580,14 @@ function RewardClaimTransaction({
 function LeaderboardTable({ rows }: { rows: readonly LeaderboardRow[] }) {
   const { t: tr } = useLocale();
 
-  const { account } = useCreatorReward();
+  const { account, publicScope, unit } = useCreatorReward();
   return (
     <table className={styles.dataTable} data-kind="leaderboard">
       <caption className="sr-only">
         {tr(
-          "Sample all-time referral leaderboard. Rank order is supplied by the data source.",
+          publicScope
+            ? "All-time referral leaderboard. Rank order is supplied by the data source."
+            : "Sample all-time referral leaderboard. Rank order is supplied by the data source.",
         )}
       </caption>
       <thead>
@@ -475,14 +629,14 @@ function LeaderboardTable({ rows }: { rows: readonly LeaderboardRow[] }) {
                 value={formatRewardAmount(row.referralsTradingVolume)}
               />
 
-              <small>xRWA</small>
+              <small>{tr(unit)}</small>
             </td>
             <td data-label="Referral revenue">
               <AnimatedNumber
                 value={formatRewardAmount(row.allTimeReferralRevenue)}
               />
 
-              <small>xRWA</small>
+              <small>{tr(unit)}</small>
             </td>
           </tr>
         ))}

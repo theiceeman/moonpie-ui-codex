@@ -28,26 +28,48 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { useLaunchpadDemo } from "@/features/demo/launchpad-demo-provider";
 import { LaunchpadWalletControl } from "@/features/demo/launchpad-wallet-control";
+import { useExecutionMode } from "@/features/execution/launchpad-execution-boundary";
 import { formatRewardAmount } from "@/lib/creator-reward";
 import { profileReferralUrl } from "@/lib/profile-referral";
 import styles from "./creator-reward.module.css";
 import { useCreatorReward } from "./creator-reward-provider";
 import { RewardRequirements } from "./reward-requirements";
 import { RewardUsdValue } from "./reward-usd-value";
+import type { TestnetRewardClaim } from "./use-testnet-reward-claim";
+
+export function TestnetClaimAmounts({ claim }: { claim: TestnetRewardClaim }) {
+  if (!claim.review) return "—";
+  return claim.review.amounts
+    .map(({ amount, symbol }) => `${amount} ${symbol}`)
+    .join(" · ");
+}
 
 export function RewardBalanceCard({
   onClaim,
   onAccess,
   claimActionRef,
+  claim,
 }: {
   onClaim: () => void;
   onAccess: (kind: "network" | "verify") => void;
   claimActionRef?: Ref<HTMLDivElement>;
+  claim: TestnetRewardClaim;
 }) {
   const { t: tr } = useLocale();
 
-  const { account, accountData, eligibility, settings, source } =
-    useCreatorReward();
+  const {
+    account,
+    accountData,
+    eligibility,
+    settings,
+    source,
+    loadState,
+    unit,
+    walletError,
+    privateSnapshot,
+    refresh,
+  } = useCreatorReward();
+  const unavailable = loadState === "unavailable";
   return (
     <section
       aria-labelledby="your-rewards-heading"
@@ -59,30 +81,53 @@ export function RewardBalanceCard({
       </div>
       <span className={styles.muted}>{tr("Available to claim")}</span>
       <strong className={styles.balance}>
-        <AnimatedNumber
-          value={
-            accountData
-              ? formatRewardAmount(accountData.currentClaimableRevenue)
-              : "—"
-          }
-        />
+        {claim.mode === "testnet" ? (
+          <TestnetClaimAmounts claim={claim} />
+        ) : (
+          <>
+            <AnimatedNumber
+              value={
+                accountData
+                  ? formatRewardAmount(accountData.currentClaimableRevenue)
+                  : "—"
+              }
+            />
 
-        <span>xRWA</span>
+            <span>{tr(unit)}</span>
+          </>
+        )}
       </strong>
-      {accountData && (
-        <RewardUsdValue
-          amount={accountData.currentClaimableRevenue}
-          sample={source === "demo"}
-        />
+      {claim.mode !== "testnet" &&
+        accountData?.currentClaimableRevenue !== undefined && (
+          <RewardUsdValue
+            amount={accountData.currentClaimableRevenue}
+            sample={source === "demo"}
+          />
+        )}
+      {(walletError || privateSnapshot?.revenueState === "error") && (
+        <p aria-live="polite" className={styles.small}>
+          {tr(walletError ?? "Your reward details couldn’t load. Try again.")}{" "}
+          <Button onClick={refresh} size="sm" variant="ghost">
+            {tr("Try again")}
+          </Button>
+        </p>
       )}
-      {accountData ? (
+      {claim.mode === "testnet" ||
+      accountData ||
+      unavailable ||
+      loadState === "loading" ||
+      loadState === "error" ? (
         <>
           <dl className={styles.balanceStats}>
             <div>
               <dt>{tr("Trading revenue")}</dt>
               <dd>
                 <AnimatedNumber
-                  value={formatRewardAmount(accountData.current.tradingRevenue)}
+                  value={
+                    accountData
+                      ? formatRewardAmount(accountData.current.tradingRevenue)
+                      : "—"
+                  }
                 />
               </dd>
             </div>
@@ -90,9 +135,11 @@ export function RewardBalanceCard({
               <dt>{tr("Referral revenue")}</dt>
               <dd>
                 <AnimatedNumber
-                  value={formatRewardAmount(
-                    accountData.current.referralRevenue,
-                  )}
+                  value={
+                    accountData
+                      ? formatRewardAmount(accountData.current.referralRevenue)
+                      : "—"
+                  }
                 />
               </dd>
             </div>
@@ -100,26 +147,55 @@ export function RewardBalanceCard({
               <dt>{tr("Total claimed")}</dt>
               <dd>
                 <AnimatedNumber
-                  value={formatRewardAmount(accountData.totalRevenueClaimed)}
+                  value={
+                    accountData
+                      ? formatRewardAmount(accountData.totalRevenueClaimed)
+                      : "—"
+                  }
                 />
               </dd>
             </div>
           </dl>
-          {eligibility && (
+          {(eligibility || unavailable || privateSnapshot) && (
             <RewardRequirements
               eligibility={eligibility}
               settings={settings}
-              validReferrals={accountData.totalValidReferrals}
+              validReferrals={accountData?.totalValidReferrals}
             />
           )}
           <div className={styles.claimActionAnchor} ref={claimActionRef}>
-            <RewardClaimAction onAccess={onAccess} onClaim={onClaim} />
+            <RewardClaimAction
+              claim={claim}
+              onAccess={onAccess}
+              onClaim={onClaim}
+            />
           </div>
-          {!eligibility?.canClaim && (
+          {claim.mode === "testnet" && claim.status === "error" && (
+            <p aria-live="polite" className={styles.small}>
+              {tr("Your claim details couldn’t be verified. Try again.")}{" "}
+              <Button onClick={claim.refresh} size="sm" variant="ghost">
+                {tr("Try again")}
+              </Button>
+            </p>
+          )}
+          {claim.mode === "testnet" &&
+            claim.status === "ready" &&
+            !claim.canReview &&
+            !claim.watching &&
+            claim.operation?.status !== "wallet" && (
+              <p className={styles.small}>
+                {tr("Your next available reward will appear here.")}
+              </p>
+            )}
+          {claim.mode !== "testnet" && !eligibility?.canClaim && (
             <p className={styles.small}>
-              {eligibility?.hasClaimableRevenue
-                ? tr("Meet both requirements to unlock your claim.")
-                : tr("Your next available reward will appear here.")}
+              {unavailable
+                ? tr(
+                    "Your reward details will appear when the reward service is available.",
+                  )
+                : eligibility?.hasClaimableRevenue
+                  ? tr("Meet both requirements to unlock your claim.")
+                  : tr("Your next available reward will appear here.")}
             </p>
           )}
         </>
@@ -155,14 +231,18 @@ export function RewardClaimAction({
   onClaim,
   onAccess,
   className = styles.claimButton,
+  claim,
 }: {
   onClaim: () => void;
   onAccess: (kind: "network" | "verify") => void;
   className?: string;
+  claim: TestnetRewardClaim;
 }) {
   const { t: tr } = useLocale();
 
-  const { account, accountData, eligibility } = useCreatorReward();
+  const rewards = useCreatorReward();
+  const { account, accountData, eligibility } = rewards;
+  const mode = useExecutionMode();
   const demo = useLaunchpadDemo();
   if (!account)
     return (
@@ -170,6 +250,32 @@ export function RewardClaimAction({
         buttonClassName={className}
         disconnectedLabel={tr("Connect to view rewards")}
       />
+    );
+
+  if (mode === "testnet")
+    return (
+      <Button
+        className={className}
+        disabled={
+          !claim.canReview && !claim.watching && claim.status !== "wrong-chain"
+        }
+        onClick={() =>
+          claim.status === "wrong-chain" ? onAccess("network") : onClaim()
+        }
+      >
+        {tr(
+          claim.status === "wrong-chain"
+            ? "Switch to Asset Chain Testnet"
+            : claim.watching
+              ? "Check claim status"
+              : claim.operation?.status === "wallet"
+                ? "Waiting for your wallet…"
+                : claim.status === "loading"
+                  ? "Loading your rewards"
+                  : "Claim rewards",
+        )}
+        <ArrowRight aria-hidden="true" size={16} />
+      </Button>
     );
 
   if (!accountData)
@@ -215,12 +321,13 @@ export function RewardInviteCard({
   const { toast } = useToast();
   const [origin, setOrigin] = useState("");
   const [editingSession, setEditingSession] = useState<string>();
+  const sessionKey = rewards.walletSessionKey ?? demo.sessionKey;
   const live = useRef({
-    session: demo.sessionKey,
+    session: sessionKey,
     code: rewards.accountData?.referralCode,
   });
   live.current = {
-    session: demo.sessionKey,
+    session: sessionKey,
     code: rewards.accountData?.referralCode,
   };
   useEffect(() => {
@@ -228,7 +335,10 @@ export function RewardInviteCard({
   }, []);
   const code = rewards.accountData?.referralCode;
   const url = code ? profileReferralUrl(origin, code) : undefined;
-  const ready = rewards.source === "demo" && demo.authenticated && !!url;
+  const ready =
+    (rewards.source === "demo"
+      ? demo.authenticated
+      : rewards.walletAuthenticated) && !!url;
   return (
     <section
       aria-labelledby="invite-heading"
@@ -238,7 +348,9 @@ export function RewardInviteCard({
         <span className={styles.inviteIcon}>
           <LinkRound aria-hidden="true" size={26} />
         </span>
-        <span className={styles.network}>Asset Chain</span>
+        <span className={styles.network}>
+          {rewards.publicLoadState ? tr("Programme-wide") : "Asset Chain"}
+        </span>
       </div>
       <h2 id="invite-heading">{tr("Better together.")}</h2>
       <p>
@@ -250,10 +362,11 @@ export function RewardInviteCard({
         <span className={styles.small}>{tr("Your referral code")}</span>
         <div>
           <strong>{ready ? code : tr("Your link belongs here")}</strong>
-          {ready && (
+          {(ready || rewards.loadState === "unavailable") && (
             <Button
               aria-label={tr("Edit referral code")}
-              onClick={() => setEditingSession(demo.sessionKey)}
+              disabled={!ready}
+              onClick={() => setEditingSession(sessionKey)}
               size="icon-sm"
               variant="ghost"
             >
@@ -286,6 +399,27 @@ export function RewardInviteCard({
           <Copy aria-hidden="true" size={16} />
           {tr("Copy referral link")}
         </Button>
+      ) : rewards.account &&
+        rewards.verifyWallet &&
+        !rewards.walletAuthenticated ? (
+        <Button
+          disabled={rewards.walletVerifying}
+          onClick={() => onAccess("verify")}
+          variant="outline"
+        >
+          <ShieldCheck aria-hidden="true" size={16} />
+          {tr("Verify to share your link")}
+        </Button>
+      ) : rewards.loadState === "unavailable" ? (
+        <>
+          <Button disabled variant="outline">
+            <Copy aria-hidden="true" size={16} />
+            {tr("Copy referral link")}
+          </Button>
+          <p className={styles.small}>
+            {tr("A verified account’s referral link will appear here.")}
+          </p>
+        </>
       ) : rewards.accountData ? (
         <Button
           onClick={() =>
@@ -303,9 +437,9 @@ export function RewardInviteCard({
             : tr("Connect your wallet to get your referral link.")}
         </p>
       )}
-      {editingSession === demo.sessionKey && ready && (
+      {editingSession === sessionKey && ready && (
         <EditReferralDialog
-          key={demo.sessionKey}
+          key={sessionKey}
           onClose={() => setEditingSession(undefined)}
         />
       )}
@@ -319,6 +453,7 @@ function EditReferralDialog({ onClose }: { onClose: () => void }) {
   const rewards = useCreatorReward();
   const [code, setCode] = useState(rewards.accountData?.referralCode ?? "");
   const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const id = useId();
   return (
@@ -354,6 +489,7 @@ function EditReferralDialog({ onClose }: { onClose: () => void }) {
             aria-describedby={error ? `${id}-error` : undefined}
             aria-invalid={!!error}
             autoComplete="off"
+            disabled={saving}
             id={id}
             maxLength={24}
             onChange={(event) => {
@@ -375,15 +511,29 @@ function EditReferralDialog({ onClose }: { onClose: () => void }) {
             {tr("Cancel")}
           </DialogClose>
           <Button
-            onClick={() => {
-              if (rewards.updateReferralCode(code)) onClose();
-              else
+            disabled={saving}
+            onClick={async () => {
+              if (!/^[a-z\d]{3,24}$/i.test(code)) {
                 setError(
                   "Use 3–24 letters or numbers, and verify your current wallet.",
                 );
+                return;
+              }
+              setSaving(true);
+              try {
+                if (await rewards.updateReferralCode(code)) onClose();
+                else
+                  setError(
+                    "Use 3–24 letters or numbers, and verify your current wallet.",
+                  );
+              } catch {
+                setError("Your referral code couldn’t be saved. Try again.");
+              } finally {
+                setSaving(false);
+              }
             }}
           >
-            {tr("Save code")}
+            {tr(saving ? "Saving…" : "Save code")}
           </Button>
         </DialogActions>
       </DialogContent>
@@ -398,8 +548,8 @@ export function RewardActivityCard({
 }) {
   const { t: tr } = useLocale();
 
-  const { accountData: data } = useCreatorReward();
-  if (!data) return null;
+  const { accountData: data, loadState, unit } = useCreatorReward();
+  if (!data && loadState !== "unavailable") return null;
   return (
     <section
       aria-labelledby="reward-activity-heading"
@@ -413,26 +563,34 @@ export function RewardActivityCard({
           <dt>{tr("All-time earnings")}</dt>
           <dd>
             <AnimatedNumber
-              value={formatRewardAmount(data.allTime.totalRevenue)}
+              value={data ? formatRewardAmount(data.allTime.totalRevenue) : "—"}
             />
 
-            <small>xRWA</small>
+            <small>{tr(unit)}</small>
           </dd>
         </div>
         <div>
           <dt>{tr("People referred")}</dt>
           <dd>
-            <AnimatedNumber value={String(data.totalReferrals)} />
+            <AnimatedNumber
+              value={
+                data?.totalReferrals !== undefined
+                  ? String(data.totalReferrals)
+                  : "—"
+              }
+            />
           </dd>
         </div>
         <div>
           <dt>{tr("Referral volume")}</dt>
           <dd>
             <AnimatedNumber
-              value={formatRewardAmount(data.referralsTradingVolume)}
+              value={
+                data ? formatRewardAmount(data.referralsTradingVolume) : "—"
+              }
             />
 
-            <small>xRWA</small>
+            <small>{tr(unit)}</small>
           </dd>
         </div>
       </dl>
@@ -493,7 +651,11 @@ export function ProfileRewardSummary({ ownAccount }: { ownAccount: boolean }) {
           <AnimatedNumber
             value={formatRewardAmount(data.currentClaimableRevenue)}
           />{" "}
-          <span>{tr("xRWA available")}</span>
+          <span>
+            {rewards.unit === "xRWA"
+              ? tr("xRWA available")
+              : tr("Reward units")}
+          </span>
         </strong>
       )}
       <Link className={buttonVariants({ size: "sm" })} href="/reward">

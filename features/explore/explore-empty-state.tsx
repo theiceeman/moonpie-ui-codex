@@ -10,17 +10,32 @@ export type ExploreEmptyKind =
   | "favorites"
   | "filtered-favorites"
   | "chain"
+  | "unavailable"
+  | "indexing"
   | "filtered";
 
 const messages = {
+  indexing: {
+    title: "Token data is syncing",
+    description:
+      "Indexed tokens will appear here as the Testnet feed catches up.",
+    action: "Explore tokens",
+    icon: Planet,
+  },
+  unavailable: {
+    title: "Token data is unavailable",
+    description: "Token data is not connected for this environment.",
+    action: "Explore tokens",
+    icon: Planet,
+  },
   favorites: {
-    title: "No favorites yet",
+    title: "Your wishlist is empty",
     description: "Tap the star on a token to build your shortlist.",
     action: "Explore tokens",
     icon: Star,
   },
   "filtered-favorites": {
-    title: "Your favorites are still here",
+    title: "Your wishlist is still here",
     description:
       "Try another search or clear the filters to see your saved tokens.",
     action: "Clear filters",
@@ -29,7 +44,7 @@ const messages = {
   chain: {
     title: "No tokens on this chain yet",
     description:
-      "Explore the other chains to discover tokens and save your favorites.",
+      "Explore the other chains to discover tokens and add them to your wishlist.",
     action: "Explore all chains",
     icon: Planet,
   },
@@ -63,23 +78,25 @@ export default function ExploreEmptyState({
         <h3 data-launchpad-heading>{t(message.title)}</h3>
         <p>{t(message.description)}</p>
       </div>
-      <div className={styles.emptyActions}>
-        <Button
-          className="font-medium text-[13px]"
-          onClick={onReset}
-          size="sm"
-          type="button"
-        >
-          {t(message.action)}
-        </Button>
-        {kind === "favorites" && disconnected ? (
-          <LaunchpadWalletControl
-            buttonClassName="border border-border bg-transparent font-medium text-[13px] text-card-foreground hover:bg-accent"
-            buttonSize="sm"
-            disconnectedLabel={t("Connect your wallet")}
-          />
-        ) : null}
-      </div>
+      {kind !== "unavailable" && kind !== "indexing" ? (
+        <div className={styles.emptyActions}>
+          <Button
+            className="font-medium text-[13px]"
+            onClick={onReset}
+            size="sm"
+            type="button"
+          >
+            {t(message.action)}
+          </Button>
+          {kind === "favorites" && disconnected ? (
+            <LaunchpadWalletControl
+              buttonClassName="border border-border bg-transparent font-medium text-[13px] text-card-foreground hover:bg-accent"
+              buttonSize="sm"
+              disconnectedLabel={t("Connect your wallet")}
+            />
+          ) : null}
+        </div>
+      ) : null}
     </div>
   );
 }

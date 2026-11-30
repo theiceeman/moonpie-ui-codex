@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   parseChainSelection,
   resolveInitialChainSelection,
+  resolveLaunchpadRouteChain,
   serializeChainSelection,
 } from "../features/explore/chain-selection-storage.ts";
 
@@ -41,4 +42,28 @@ test("explicit supported URLs override persistence, including an explicit All", 
   assert.equal(resolveInitialChainSelection(saved, "unsupported"), "bnb");
   assert.equal(resolveInitialChainSelection(null, "bnb"), "bnb");
   assert.equal(resolveInitialChainSelection("{", "unsupported"), "all");
+});
+
+test("a token's deployment keeps its own chain when another tab changes discovery", () => {
+  const asset = `/token/assetchain:0x${"a".repeat(40)}`;
+  const bnb = `/token/bnb%3A0x${"b".repeat(40)}`;
+  for (const saved of ["all", "assetchain", "bnb"]) {
+    assert.equal(resolveLaunchpadRouteChain(asset, "bnb", saved), "assetchain");
+    assert.equal(resolveLaunchpadRouteChain(bnb, "assetchain", saved), "bnb");
+  }
+});
+
+test("discovery and product forms apply their own chain scope", () => {
+  assert.equal(resolveLaunchpadRouteChain("/", null, "bnb"), "bnb");
+  assert.equal(resolveLaunchpadRouteChain("/", "all", "bnb"), "all");
+  assert.equal(resolveLaunchpadRouteChain("/", "unsupported", "bnb"), "bnb");
+  assert.equal(
+    resolveLaunchpadRouteChain("/create", null, "all"),
+    "assetchain",
+  );
+  assert.equal(resolveLaunchpadRouteChain("/create", "bnb", "all"), "bnb");
+  assert.equal(
+    resolveLaunchpadRouteChain("/reward", "bnb", "bnb"),
+    "assetchain",
+  );
 });

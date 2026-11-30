@@ -11,6 +11,7 @@ export type TokenChartObservation = Readonly<{
   createdAt: number;
   marketCap: number;
   priceUsd: number;
+  paymentUsd?: number;
 }>;
 
 export type TokenChartTrade = Readonly<{
@@ -19,6 +20,7 @@ export type TokenChartTrade = Readonly<{
   createdAt: number;
   side: "buy" | "sell";
   priceUsd: number;
+  paymentUsd?: number;
   avatarSrc: string;
   account: string;
   quantity: string;
@@ -124,34 +126,136 @@ export function observedTokenChartData(
   interval: TokenChartInterval,
   metric: "price" | "market-cap",
   paymentUsd = 1,
-): Readonly<{
+): ObservedChartData {
+  return aggregateObservations(
+    observations.map((observation) => ({
+      createdAt: observation.createdAt,
+      value:
+        metric === "market-cap"
+          ? observation.marketCap
+          : observation.priceUsd / paymentUsd,
+    })),
+    interval,
+    metric,
+    true,
+  );
+}
+
+type ChartMetric = "price" | "market-cap";
+type PriceUnit = "usd" | "payment";
+type ObservedChartData = Readonly<{
   points: readonly TokenChartPoint[];
   candles: readonly TokenChartCandle[];
-}> {
+}>;
+
+export function tokenSupplyValuation(
+  priceUsd: number | undefined,
+  totalSupply: string | number | undefined,
+) {
+  const supply = Number(totalSupply);
+  if (
+    priceUsd === undefined ||
+    !Number.isFinite(priceUsd) ||
+    priceUsd <= 0 ||
+    !Number.isFinite(supply) ||
+    supply <= 0
+  )
+    return;
+  const valuation = priceUsd * supply;
+  return Number.isFinite(valuation) ? valuation : undefined;
+}
+
+export type IndexedTokenChartObservation = Readonly<{
+  id: string;
+  createdAt: number;
+  priceUsd: number;
+  paymentPrice?: number;
+  fdvUsd?: number;
+}>;
+
+export function indexedTokenChartValue(
+  point: IndexedTokenChartObservation,
+  metric: ChartMetric,
+  unit: PriceUnit,
+  valuationSupply?: string,
+): number | undefined {
+  const value =
+    metric === "market-cap"
+      ? (point.fdvUsd ?? tokenSupplyValuation(point.priceUsd, valuationSupply))
+      : unit === "payment"
+        ? point.paymentPrice
+        : point.priceUsd;
+  return value !== undefined && Number.isFinite(value) && value > 0
+    ? value
+    : undefined;
+}
+
+export function indexedTokenChartData(
+  history: readonly IndexedTokenChartObservation[],
+  interval: TokenChartInterval,
+  metric: ChartMetric,
+  unit: PriceUnit,
+  valuationSupply?: string,
+): ObservedChartData {
+  const values = new Map<number, { createdAt: number; value: number }>();
+  for (const point of history) {
+    const { createdAt } = point;
+    const value = indexedTokenChartValue(point, metric, unit, valuationSupply);
+    if (
+      value !== undefined &&
+      tokenObservationBucket(createdAt, interval) !== undefined
+    ) {
+      values.set(createdAt, { createdAt, value });
+    }
+  }
+  return aggregateObservations(
+    [...values.values()].sort((a, b) => a.createdAt - b.createdAt),
+    interval,
+    metric,
+    false,
+  );
+}
+
+/** Keep real observation times visible in an area chart with one interval of data. */
+export function sparseTestnetAreaPoints({
+  points,
+  candles,
+}: ObservedChartData): readonly TokenChartPoint[] | undefined {
+  if (candles.length !== 1 || points.length < 2) return;
+  const bySecond = new Map<number, TokenChartPoint>();
+  for (const point of points) {
+    const time = Math.floor(point.time);
+    bySecond.set(time, { time, value: point.value });
+  }
+  if (bySecond.size > 1) return [...bySecond.values()];
+}
+
+function aggregateObservations(
+  observations: readonly { createdAt: number; value: number }[],
+  interval: TokenChartInterval,
+  metric: ChartMetric,
+  carryPreviousClose: boolean,
+): ObservedChartData {
   const points: TokenChartPoint[] = [];
   const candles: TokenChartCandle[] = [];
   let current: TokenChartCandle | undefined;
   let previousTime = -1;
-  for (const observation of observations) {
-    const bucket = tokenObservationBucket(observation.createdAt, interval);
-    const value =
-      metric === "market-cap"
-        ? observation.marketCap
-        : observation.priceUsd / paymentUsd;
+  for (const { createdAt, value } of observations) {
+    const bucket = tokenObservationBucket(createdAt, interval);
     if (
       bucket === undefined ||
-      observation.createdAt < previousTime ||
+      createdAt < previousTime ||
       !Number.isFinite(value) ||
-      value <= 0
+      (metric === "market-cap" ? value < 0 : value <= 0)
     )
       return Object.freeze({
         points: Object.freeze([]),
         candles: Object.freeze([]),
       });
-    previousTime = observation.createdAt;
-    points.push(Object.freeze({ time: observation.createdAt / 1000, value }));
+    previousTime = createdAt;
+    points.push(Object.freeze({ time: createdAt / 1000, value }));
     if (!current || current.time !== bucket) {
-      const open = current?.close ?? value;
+      const open = carryPreviousClose ? (current?.close ?? value) : value;
       if (current) candles.push(Object.freeze(current));
       current = {
         time: bucket,
@@ -178,13 +282,18 @@ export function observedTokenChartData(
 
 const timeFormatters = new Map<
   Locale,
-  { clock: Intl.DateTimeFormat; dateTime: Intl.DateTimeFormat }
+  {
+    clock: Intl.DateTimeFormat;
+    dateTime: Intl.DateTimeFormat;
+    month: Intl.DateTimeFormat;
+  }
 >();
 
 export function tokenObservedTimeLabel(
   time: number,
   detailed = false,
   locale: Locale = "en",
+  calendarMonth = false,
 ): string {
   let formatters = timeFormatters.get(locale);
   if (!formatters) {
@@ -202,12 +311,20 @@ export function tokenObservedTimeLabel(
         second: "2-digit",
         hour12: false,
       }),
+      month: new Intl.DateTimeFormat(locale, {
+        month: "short",
+        year: "2-digit",
+        timeZone: "UTC",
+      }),
     };
     timeFormatters.set(locale, formatters);
   }
-  return (detailed ? formatters.dateTime : formatters.clock).format(
-    new Date(time * 1000),
-  );
+  const formatter = calendarMonth
+    ? formatters.month
+    : detailed
+      ? formatters.dateTime
+      : formatters.clock;
+  return formatter.format(new Date(time * 1000));
 }
 
 export type ProjectedTokenTrade = TokenChartTrade & { x: number; y: number };

@@ -27,6 +27,22 @@ export function TokenTradeLoading({
   );
 }
 
+export function TokenTableLoadingRows({
+  columns,
+}: {
+  columns: readonly string[];
+}) {
+  return [0, 1, 2].map((row) => (
+    <tr key={row}>
+      {columns.map((column) => (
+        <td key={column}>
+          <Skeleton className={styles.cell} />
+        </td>
+      ))}
+    </tr>
+  ));
+}
+
 export function TokenLoading() {
   return (
     <PageLoading className={styles.page} label="Loading token details">

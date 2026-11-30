@@ -33,6 +33,18 @@ const context = (extra = {}) => ({
   ...extra,
 });
 
+test("public Testnet policy cannot issue or settle a Demo reward claim", () => {
+  assert.equal(
+    createRewardClaimReview(
+      seed(),
+      context(),
+      { ...settings, source: "testnet" },
+      now,
+    ),
+    undefined,
+  );
+});
+
 test("reward display rounds exact decimals without float tails or unsafe integer conversion", () => {
   assert.equal(formatRewardAmount("8662.499999999999999999"), "8,662.5");
   assert.equal(

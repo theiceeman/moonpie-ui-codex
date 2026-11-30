@@ -12,6 +12,7 @@ import {
   useState,
 } from "react";
 import type { Token, TokenChain } from "@/constants/types";
+import { useExecutionMode } from "@/features/execution/launchpad-execution-boundary";
 import {
   appendLaunchpadBondingTrade,
   LAUNCHPAD_BONDING_DEMO_TOKEN_KEY,
@@ -41,6 +42,7 @@ import {
   tickMarket,
 } from "./market-demo";
 import type { MarketPool } from "./market-economics-demo";
+import { marketViewForExecution } from "./market-execution-boundary";
 import {
   initializeMarketObservations,
   settlePersonalMarketTrade,
@@ -48,7 +50,7 @@ import {
 
 export type { MarketActivity, MarketSpeed } from "./market-demo";
 
-type MarketDemoState = {
+export type MarketDemoState = {
   tokens: Token[];
   pools: Readonly<Record<string, MarketPool>>;
   holderLedgers: Readonly<Record<string, DemoHolderSnapshot>>;
@@ -79,11 +81,15 @@ const MarketDemoContext = createContext<MarketDemoState | null>(null);
 
 export function useMarketDemo() {
   const context = useContext(MarketDemoContext);
+  const mode = useExecutionMode();
   if (!context) throw new Error("useMarketDemo requires MarketDemoProvider");
-  return context;
+  return marketViewForExecution(mode, context);
 }
 
 export function MarketDemoProvider({ children }: { children: ReactNode }) {
+  const mode = useExecutionMode();
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
   const [snapshot, setSnapshot] = useState(createMarketSnapshot);
   const snapshotRef = useRef(snapshot);
   const bonding = useRef<LaunchpadBondingReplay | undefined>(undefined);
@@ -127,6 +133,8 @@ export function MarketDemoProvider({ children }: { children: ReactNode }) {
   }, [commit]);
   const settlePersonal = useCallback<MarketDemoState["settlePersonal"]>(
     (quote, position, avatar, accept) => {
+      if (modeRef.current !== "demo")
+        throw new Error("Simulation settlement is only available in Demo.");
       const confirmedAt = Date.now();
       const result = settlePersonalMarketTrade(
         snapshotRef.current,
@@ -172,20 +180,24 @@ export function MarketDemoProvider({ children }: { children: ReactNode }) {
   const [speed, updateSpeed] = useState<MarketSpeed>("normal");
   const runningRef = useRef(false);
   const setRunning = useCallback((value: boolean) => {
+    if (modeRef.current !== "demo") return;
     if (value && bonding.current) return;
     runningRef.current = value;
     updateRunning(value);
   }, []);
   const setSpeed = useCallback((value: MarketSpeed) => {
+    if (modeRef.current !== "demo") return;
     updateSpeed(value);
   }, []);
   const step = useCallback(() => {
+    if (modeRef.current !== "demo") return;
     if (bonding.current) return;
     const now = Date.now();
     commit(tickMarket(snapshotRef.current, now));
   }, [commit]);
   const addToken = useCallback(
     (chain?: TokenChain) => {
+      if (modeRef.current !== "demo") return;
       if (bonding.current) return;
       const now = Date.now();
       commit(addMarketToken(snapshotRef.current, now, chain));
@@ -193,6 +205,7 @@ export function MarketDemoProvider({ children }: { children: ReactNode }) {
     [commit],
   );
   const reset = useCallback(() => {
+    if (modeRef.current !== "demo") return;
     bonding.current = undefined;
     setBondingDemo(false);
     writeLaunchpadDexDemo(undefined);
@@ -209,6 +222,7 @@ export function MarketDemoProvider({ children }: { children: ReactNode }) {
 
   const prepareBondingDemo = useCallback(
     (account: string) => {
+      if (modeRef.current !== "demo") return false;
       try {
         const next = prepareLaunchpadBondingDemo(
           account,
@@ -230,7 +244,7 @@ export function MarketDemoProvider({ children }: { children: ReactNode }) {
   );
 
   useEffect(() => {
-    if (!running) return;
+    if (!running || mode !== "demo") return;
     let active = true;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const cancel = () => {
@@ -246,6 +260,7 @@ export function MarketDemoProvider({ children }: { children: ReactNode }) {
           !active ||
           !runningRef.current ||
           document.hidden ||
+          modeRef.current !== "demo" ||
           bonding.current
         )
           return;
@@ -264,7 +279,7 @@ export function MarketDemoProvider({ children }: { children: ReactNode }) {
       cancel();
       document.removeEventListener("visibilitychange", schedule);
     };
-  }, [running, speed]);
+  }, [running, speed, mode]);
 
   const value = useMemo<MarketDemoState>(
     () => ({

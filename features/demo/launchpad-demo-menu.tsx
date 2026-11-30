@@ -23,6 +23,11 @@ import {
 import { useToast } from "@/components/ui/toast";
 import { Tokens } from "@/constants";
 import { useCreatorReward } from "@/features/creator-reward/creator-reward-provider";
+import { useExecutionMode } from "@/features/execution/launchpad-execution-boundary";
+import {
+  ExecutionEnvironmentSelect,
+  LaunchpadTestingControls,
+} from "@/features/execution/launchpad-testing-controls";
 import { useChainSelection } from "@/features/explore/chain-selection-provider";
 import { useWallet } from "@/features/wallet/wallet-provider";
 import { tokenRouteSegment } from "@/lib/token-contract-identity";
@@ -105,6 +110,15 @@ function DemoSelect<Value extends string>({
 }
 
 export function LaunchpadDemoMenu() {
+  const mode = useExecutionMode();
+  return mode === "demo" ? (
+    <SimulationSettings />
+  ) : (
+    <LaunchpadTestingControls />
+  );
+}
+
+function SimulationSettings() {
   const { t: tr } = useLocale();
 
   const demo = useLaunchpadDemo();
@@ -185,6 +199,7 @@ export function LaunchpadDemoMenu() {
             />
           </div>
           <div className={styles.body}>
+            <ExecutionEnvironmentSelect />
             <DemoDetails label={tr("About this demo")}>
               <p>
                 {tr(

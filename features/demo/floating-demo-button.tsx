@@ -28,13 +28,17 @@ type Drag = {
   base: ButtonRect;
   moved: boolean;
 };
-type Props = Omit<ComponentPropsWithoutRef<"button">, "children" | "draggable">;
+type Props = Omit<
+  ComponentPropsWithoutRef<"button">,
+  "children" | "draggable"
+> & { label?: string };
 
 /** Shared environment marker; moving it never activates its settings dialog. */
 export const FloatingDemoButton = forwardRef<HTMLButtonElement, Props>(
   function FloatingDemoButton(
     {
       className,
+      label = "Demo",
       style,
       title = "Demo settings. Drag to move; Alt + arrow keys move; Home resets position.",
       onClick,
@@ -226,7 +230,7 @@ export const FloatingDemoButton = forwardRef<HTMLButtonElement, Props>(
           type="button"
         >
           <Tuning2 aria-hidden="true" className={styles.icon} size={21} />
-          <span>{tr("Demo")}</span>
+          <span>{tr(label)}</span>
           <span className={styles.instructions} id={descriptionId}>
             {tr(
               "Press Enter or Space to open settings. Drag to move, or hold Alt and use the arrow keys. Press Home to reset position.",

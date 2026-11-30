@@ -16,7 +16,7 @@ export const PROFILE_AVATAR_TYPES = [
 const maxAvatarCharacters = 24 + 4 * Math.ceil(PROFILE_AVATAR_MAX_BYTES / 3);
 const allowedFields = new Set(["displayName", "avatar", "bio"]);
 
-function hasControlCharacters(text: string, multiline: boolean) {
+export function hasControlCharacters(text: string, multiline: boolean) {
   return Array.from(text).some((character) => {
     const code = character.charCodeAt(0);
     return (

@@ -3,6 +3,7 @@
 import { ArrowRight } from "@solar-icons/react-perf/category/arrows/BoldDuotone";
 import { Logout2 } from "@solar-icons/react-perf/category/arrows-action/BoldDuotone";
 import { Wallet } from "@solar-icons/react-perf/category/money/BoldDuotone";
+import { ShieldCheck } from "@solar-icons/react-perf/category/security/BoldDuotone";
 import { Copy } from "@solar-icons/react-perf/category/ui/BoldDuotone";
 import {
   type ComponentProps,
@@ -17,16 +18,21 @@ import Link from "@/components/layout/navigation-link";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { Button } from "@/components/ui/button";
 import { ResponsivePanel } from "@/components/ui/responsive-panel";
+import { useRewardAccount } from "@/features/creator-reward/reward-session-provider";
+import { useExecutionMode } from "@/features/execution/launchpad-execution-boundary";
 import { useProfileIdentity } from "@/features/profile/use-profile-identity";
-import { accountDisplay } from "@/lib/account-display";
+import { useTestnetProfile } from "@/features/profile/use-testnet-profile";
 import {
   type AccountPortfolioSnapshot,
   accountPortfolioDisplay,
 } from "@/lib/account-portfolio";
+import { creatorPresentation } from "@/lib/creator-presentation";
 import { generateWalletAvatar } from "@/lib/generate-avatar";
 import { cn } from "@/lib/utils";
 import { WALLET_OPTIONS, type WalletId } from "@/lib/wallet/provider";
+import { WALLET_AUTH_COPY } from "@/lib/wallet-auth-copy";
 import styles from "./connected-account-control.module.css";
+import { useWallet } from "./wallet-provider";
 
 type Props = {
   address: string;
@@ -67,11 +73,27 @@ function AccountSession({
   const [open, setOpen] = useState(false);
   const [copyStatus, setCopyStatus] = useState("");
   const copySerial = useRef(0);
-  const savedIdentity = useProfileIdentity(address, source);
-  const identity = accountDisplay(
+  const mode = useExecutionMode();
+  const testnet = source === "wallet" && mode === "testnet";
+  const wallet = useWallet();
+  const auth = useRewardAccount();
+  const canVerify =
+    testnet &&
+    auth &&
+    !auth.authenticated &&
+    wallet.requiredNetwork &&
+    !wallet.networkMismatch &&
+    wallet.address?.toLowerCase() === address.toLowerCase();
+  const localIdentity = useProfileIdentity(address, source);
+  const testnetIdentity = useTestnetProfile(address, testnet);
+  const savedIdentity = testnet
+    ? testnetIdentity.record?.profile
+    : localIdentity;
+  const identity = creatorPresentation({
     address,
-    displayName ?? savedIdentity?.displayName,
-  );
+    source,
+    trustedDisplayName: displayName ?? savedIdentity?.displayName,
+  });
   const avatar =
     savedIdentity?.avatar ??
     generateWalletAvatar(identity.avatarSeed, 120, undefined, "circle");
@@ -79,6 +101,9 @@ function AccountSession({
     source === "wallet" && portfolio?.source !== "live"
       ? undefined
       : accountPortfolioDisplay(portfolio);
+  const flatChange =
+    portfolioDisplay?.direction === "neutral" &&
+    portfolioDisplay.percentage !== undefined;
   const provider =
     WALLET_OPTIONS.find((option) => option.id === walletId)?.name ??
     t("Wallet");
@@ -166,13 +191,19 @@ function AccountSession({
             <span
               className={styles.pnlValue}
               data-direction={portfolioDisplay?.direction}
+              data-flat={flatChange || undefined}
             >
-              {portfolioDisplay ? (
+              {flatChange ? (
+                "0%"
+              ) : portfolioDisplay?.pnl !== undefined ? (
                 <AnimatedNumber
                   value={`${portfolioDisplay.pnl}${portfolioDisplay.percentage ? ` (${portfolioDisplay.percentage})` : ""}`}
                 />
               ) : (
-                t("Unavailable")
+                <>
+                  <span aria-hidden="true">—</span>
+                  <span className="sr-only">{t("Not enough history")}</span>
+                </>
               )}
             </span>
           </div>
@@ -187,6 +218,31 @@ function AccountSession({
         </span>
       </p>
       <div className={styles.actions}>
+        {canVerify && auth && (
+          <>
+            <Button
+              disabled={auth.verifying}
+              onClick={() => void auth.verifyWallet().catch(() => {})}
+              size="sm"
+              type="button"
+              variant="secondary"
+            >
+              <ShieldCheck aria-hidden="true" size={16} />
+              <span aria-live="polite">
+                {t(
+                  auth.verifying
+                    ? WALLET_AUTH_COPY.verifying
+                    : WALLET_AUTH_COPY.action,
+                )}
+              </span>
+            </Button>
+            {auth.error && (
+              <output className="text-muted-foreground text-xs">
+                {t(auth.error)}
+              </output>
+            )}
+          </>
+        )}
         <button
           className={cn(styles.action, styles.copy)}
           onClick={async () => {

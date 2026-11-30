@@ -143,6 +143,16 @@
   height: 30px;
   border-radius: 50%;
 }
+.cell {
+  width: min(100%, 4.5rem);
+  min-width: 1.5rem;
+  height: 0.875rem;
+  margin-block: 0.25rem;
+  border-radius: 999px;
+}
+td:last-child .cell {
+  margin-inline-start: auto;
+}
 .amount {
   height: 92px;
   border-radius: 16px;

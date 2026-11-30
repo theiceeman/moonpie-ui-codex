@@ -26,9 +26,13 @@ export type InfoNoticeVariant = keyof typeof noticeVariants;
 export function InfoNotice({
   children,
   className,
+  pending = false,
   variant = "info",
   ...props
-}: ComponentProps<"div"> & { variant?: InfoNoticeVariant }) {
+}: ComponentProps<"div"> & {
+  pending?: boolean;
+  variant?: InfoNoticeVariant;
+}) {
   const { Icon, className: variantClassName } = noticeVariants[variant];
   return (
     <div
@@ -42,7 +46,14 @@ export function InfoNotice({
       role="note"
       {...props}
     >
-      <Icon aria-hidden="true" className="mt-0.5 shrink-0" size={18} />
+      {pending ? (
+        <span
+          aria-hidden="true"
+          className="mt-0.5 size-4 shrink-0 rounded-full border border-current/30 border-t-current motion-safe:animate-spin"
+        />
+      ) : (
+        <Icon aria-hidden="true" className="mt-0.5 shrink-0" size={18} />
+      )}
       <div className="min-w-0">{children}</div>
     </div>
   );

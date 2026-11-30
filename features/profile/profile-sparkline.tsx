@@ -13,18 +13,22 @@ import styles from "./profile-workspace.module.css";
 export function ProfileSparkline({
   holding,
   direction,
+  history,
+  name,
 }: {
-  holding: ProfileHolding;
+  holding?: ProfileHolding;
   direction?: string;
+  history?: readonly ProfileValuationPoint[];
+  name?: string;
 }) {
   const { t: tr } = useLocale();
 
   return (
     <ProfileValueChart
       direction={direction}
-      history={holding.valuationHistory}
+      history={holding?.valuationHistory ?? history ?? []}
       label={tr("24h holding value for {value0}", {
-        value0: holding.token.name,
+        value0: holding?.token.name ?? name ?? "",
       })}
     />
   );
@@ -63,6 +67,7 @@ function ProfileValueChart({
   balance?: boolean;
 }) {
   const gradient = useId();
+  const { t: tr } = useLocale();
   const { allowed } = useAnimationPreferences();
   const points = history.map((point) => ({
     step: point.step,
@@ -70,53 +75,59 @@ function ProfileValueChart({
   }));
   return (
     <div
-      aria-label={label}
+      aria-label={points.length > 1 ? label : tr("Not enough history")}
       className={balance ? styles.balanceChart : styles.holdingChart}
       data-direction={direction}
       role="img"
     >
-      <div aria-hidden="true">
-        <AreaChart
-          accessibilityLayer={false}
-          data={points}
-          height={balance ? 64 : 44}
-          margin={{ top: 6, bottom: 0, left: 0, right: 0 }}
-          responsive
-          width="100%"
-        >
-          <defs>
-            <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
-              <stop
-                offset="0%"
-                stopColor="currentColor"
-                stopOpacity={balance ? 0.28 : 0.22}
-              />
+      {points.length < 2 ? (
+        <span className={styles.chartUnavailable}>
+          {tr("Not enough history")}
+        </span>
+      ) : (
+        <div aria-hidden="true">
+          <AreaChart
+            accessibilityLayer={false}
+            data={points}
+            height={balance ? 64 : 44}
+            margin={{ top: 6, bottom: 0, left: 0, right: 0 }}
+            responsive
+            width="100%"
+          >
+            <defs>
+              <linearGradient id={gradient} x1="0" x2="0" y1="0" y2="1">
+                <stop
+                  offset="0%"
+                  stopColor="currentColor"
+                  stopOpacity={balance ? 0.28 : 0.22}
+                />
 
-              <stop offset="100%" stopColor="currentColor" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <XAxis
-            dataKey="step"
-            domain={["dataMin", "dataMax"]}
-            hide
-            type="number"
-          />
+                <stop offset="100%" stopColor="currentColor" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <XAxis
+              dataKey="step"
+              domain={["dataMin", "dataMax"]}
+              hide
+              type="number"
+            />
 
-          <YAxis domain={["dataMin", "dataMax"]} hide />
-          <Area
-            activeDot={false}
-            animationDuration={320}
-            baseValue="dataMin"
-            dataKey="value"
-            dot={false}
-            fill={`url(#${gradient})`}
-            isAnimationActive={allowed("updates")}
-            stroke="currentColor"
-            strokeWidth={1.6}
-            type="monotone"
-          />
-        </AreaChart>
-      </div>
+            <YAxis domain={["dataMin", "dataMax"]} hide />
+            <Area
+              activeDot={false}
+              animationDuration={320}
+              baseValue="dataMin"
+              dataKey="value"
+              dot={false}
+              fill={`url(#${gradient})`}
+              isAnimationActive={allowed("updates")}
+              stroke="currentColor"
+              strokeWidth={1.6}
+              type="monotone"
+            />
+          </AreaChart>
+        </div>
+      )}
     </div>
   );
 }

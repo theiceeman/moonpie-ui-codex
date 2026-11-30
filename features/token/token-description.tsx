@@ -14,15 +14,28 @@ import { useMarketDemo } from "@/features/demo/market-demo-provider";
 import { CreatorLink } from "@/features/profile/creator-identity";
 import { formatTokenQuantity } from "@/lib/token-amount-format";
 import { TOKEN_CHAINS, tokenChainKey } from "@/lib/token-chains";
-import { demoTokenDetails } from "@/lib/token-detail-data";
+import { tokenDetailPresentation } from "@/lib/token-detail-presentation";
 import styles from "./token-community.module.css";
+import { useTokenData } from "./token-data-provider";
 import detailStyles from "./token-detail.module.css";
 
 export default function TokenDescription({ token }: { token: Token }) {
   const { t: tr } = useLocale();
 
   const { pools } = useMarketDemo();
-  const details = demoTokenDetails(token, pools[tokenChainKey(token)]);
+  const presentation = tokenDetailPresentation(
+    token,
+    pools[tokenChainKey(token)],
+  );
+  const real = useTokenData();
+  const details =
+    presentation && real.data
+      ? {
+          ...presentation,
+          totalSupply: real.data.totalSupply,
+          socials: real.data.socials,
+        }
+      : presentation;
   const { toast } = useToast();
   async function copy() {
     if (!details) return;
@@ -97,23 +110,27 @@ export default function TokenDescription({ token }: { token: Token }) {
             <div className={styles.detailRow}>
               <dt>{tr("Token supply")}</dt>
               <dd>
-                {formatTokenQuantity(details.totalSupply)} {token.symbol}
+                {details.totalSupply
+                  ? `${formatTokenQuantity(details.totalSupply)} ${token.symbol}`
+                  : "—"}
               </dd>
             </div>
             <div className={styles.detailRow}>
               <dt>{tr("Launch type")}</dt>
               <dd>
-                {details.launch.mode === "quick"
-                  ? tr("Quick launch")
-                  : tr("Structured launch")}
+                {!details.launch
+                  ? "—"
+                  : details.launch.mode === "quick"
+                    ? tr("Quick launch")
+                    : tr("Structured launch")}
               </dd>
             </div>
             <div className={styles.detailRow}>
               <dt>{tr("Creator allocation")}</dt>
               <dd>
-                {details.launch.creatorAllocationPercent}% ·{" "}
-                {formatTokenQuantity(details.launch.creatorAllocationQuantity)}{" "}
-                {token.symbol}
+                {details.launch
+                  ? `${details.launch.creatorAllocationPercent}% · ${formatTokenQuantity(details.launch.creatorAllocationQuantity)} ${token.symbol}`
+                  : "—"}
               </dd>
             </div>
           </dl>

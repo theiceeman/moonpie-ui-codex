@@ -23,23 +23,40 @@ import { InfoNotice } from "@/components/ui/info-notice";
 import { Input } from "@/components/ui/input";
 import { OverlayCloseButton } from "@/components/ui/overlay-close-button";
 import { useToast } from "@/components/ui/toast";
+import { useRewardAccount } from "@/features/creator-reward/reward-session-provider";
 import { generateWalletAvatar } from "@/lib/generate-avatar";
+import {
+  defaultProfileName,
+  profileDisplayNameChange,
+} from "@/lib/profile-default-name";
 import {
   isProfileAvatar,
   PROFILE_AVATAR_MAX_BYTES,
   PROFILE_AVATAR_TYPES,
   PROFILE_DISPLAY_NAME_MAX_LENGTH,
+  type ProfileIdentity,
   profileIdentityKey,
 } from "@/lib/profile-identity";
+import { uploadTestnetProfilePhoto } from "@/lib/testnet/launch-image";
+import {
+  TestnetProfileError,
+  updateTestnetProfile,
+} from "@/lib/testnet/profile-client";
+import { RewardSessionError } from "@/lib/testnet/reward-session";
 import styles from "./profile-edit.module.css";
 import {
   readProfileIdentity,
   saveProfileIdentity,
 } from "./use-profile-identity";
+import {
+  publishTestnetProfile,
+  useTestnetProfile,
+} from "./use-testnet-profile";
 
 type Props = {
   address: string;
   source: "demo" | "wallet";
+  testnet: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 };
@@ -50,16 +67,28 @@ export function ProfileEditDialog(props: Props) {
   return key ? <ProfileEditSession key={key} {...props} /> : null;
 }
 
-function ProfileEditSession({ address, source, open, onOpenChange }: Props) {
+function ProfileEditSession({
+  address,
+  source,
+  testnet,
+  open,
+  onOpenChange,
+}: Props) {
   const { t: tr } = useLocale();
+  const auth = useRewardAccount();
+  const profile = useTestnetProfile(address, testnet && open);
+  const [baseline, setBaseline] = useState<ProfileIdentity>();
+  const defaultName = defaultProfileName(address) ?? "";
 
   const [displayName, setDisplayName] = useState("");
   // Preserve older bios when this name/photo-only editor saves the identity.
   const [bio, setBio] = useState("");
   const [avatar, setAvatar] = useState<string>();
+  const [photo, setPhoto] = useState<File>();
   const [reading, setReading] = useState(false);
   const [imageError, setImageError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState("");
   const { toast } = useToast();
   const id = useId();
   const title = useRef<HTMLHeadingElement>(null);
@@ -69,7 +98,8 @@ function ProfileEditSession({ address, source, open, onOpenChange }: Props) {
   const decoding = useRef<HTMLImageElement | undefined>(undefined);
   const currentOpen = useRef(open);
   currentOpen.current = open;
-  const savingRef = useRef(false);
+  const pendingSave = useRef<AbortController>(undefined);
+  const uploadedPhoto = useRef<{ file: File; url: string }>(undefined);
   const fallbackAvatar = useMemo(
     () => generateWalletAvatar(address.toLowerCase(), 160, undefined, "circle"),
     [address],
@@ -86,14 +116,144 @@ function ProfileEditSession({ address, source, open, onOpenChange }: Props) {
     cancelImage();
     setReading(false);
     if (open) {
-      const saved = readProfileIdentity(address, source);
-      setDisplayName(saved?.displayName ?? "");
+      const saved = testnet ? undefined : readProfileIdentity(address, source);
+      setDisplayName(saved?.displayName ?? defaultName);
       setBio(saved?.bio ?? "");
       setAvatar(saved?.avatar);
+      setBaseline(undefined);
+      setPhoto(undefined);
       setImageError("");
+      setSaveError("");
+      setSaving(false);
     }
-    return cancelImage;
-  }, [address, source, open, cancelImage]);
+    return () => {
+      cancelImage();
+      pendingSave.current?.abort();
+      pendingSave.current = undefined;
+      uploadedPhoto.current = undefined;
+    };
+  }, [address, source, testnet, open, defaultName, cancelImage]);
+
+  const loaded = profile.record?.profile;
+  useLayoutEffect(() => {
+    if (!open || !testnet || baseline || !loaded) return;
+    setBaseline(loaded);
+    setDisplayName(loaded.displayName ?? defaultName);
+    setAvatar(loaded.avatar);
+  }, [open, testnet, baseline, loaded, defaultName]);
+
+  const canSave = Boolean(
+    auth && baseline && profile.status === "ready" && profile.record?.canSave,
+  );
+  const nextName = profileDisplayNameChange(
+    address,
+    displayName,
+    baseline?.displayName,
+  );
+  const nameChanged = nextName !== undefined;
+  const avatarChanged = avatar !== baseline?.avatar;
+  const canEdit = source === "demo" || (testnet && canSave);
+
+  async function save() {
+    if (!canEdit || reading || pendingSave.current) return;
+    if (testnet && !nameChanged && !avatarChanged) return;
+    const request = new AbortController();
+    pendingSave.current = request;
+    const isCurrent = () =>
+      currentOpen.current &&
+      pendingSave.current === request &&
+      !request.signal.aborted;
+    setSaving(true);
+    setSaveError("");
+    let uploadingPhoto = false;
+    try {
+      if (source === "demo") {
+        saveProfileIdentity(address, { displayName, avatar, bio }, source);
+      } else if (testnet && auth) {
+        if (!auth.authenticated) await auth.verifyWallet();
+        if (!isCurrent()) return;
+        const account = address.toLowerCase();
+        let nextAvatar: string | null | undefined = avatarChanged
+          ? null
+          : undefined;
+        if (avatarChanged && photo) {
+          uploadingPhoto = true;
+          const previous = uploadedPhoto.current;
+          const url =
+            previous?.file === photo
+              ? previous.url
+              : await auth.runAuthenticated((session, signal) => {
+                  if (
+                    session.scope.account.toLowerCase() !== account ||
+                    !isCurrent()
+                  )
+                    throw new RewardSessionError("changed");
+                  return uploadTestnetProfilePhoto(photo, {
+                    isCurrent,
+                    signal: AbortSignal.any([request.signal, signal]),
+                  });
+                });
+          if (!isCurrent()) return;
+          uploadingPhoto = false;
+          uploadedPhoto.current = { file: photo, url };
+          nextAvatar = url;
+        }
+        const saved = await auth.runAuthenticated(async (session, signal) => {
+          const operation = AbortSignal.any([request.signal, signal]);
+          if (session.scope.account.toLowerCase() !== account || !isCurrent())
+            throw new RewardSessionError("changed");
+          operation.throwIfAborted();
+          try {
+            return await updateTestnetProfile(
+              account,
+              session.token,
+              {
+                displayName: nextName,
+                avatar: nextAvatar,
+              },
+              operation,
+            );
+          } catch (error) {
+            if (error instanceof TestnetProfileError && error.status === 401)
+              throw new RewardSessionError("expired");
+            throw error;
+          }
+        });
+        if (!isCurrent()) return;
+        publishTestnetProfile(account, saved);
+      }
+      toast({ title: "Profile updated", variant: "success" });
+      onOpenChange(false);
+    } catch (error) {
+      if (!isCurrent()) return;
+      if (testnet) {
+        setSaveError(
+          error instanceof RewardSessionError
+            ? error.message
+            : uploadingPhoto
+              ? "Your profile photo could not be uploaded. Try again."
+              : error instanceof TestnetProfileError && error.status === 409
+                ? "That display name is already taken."
+                : error instanceof TestnetProfileError &&
+                    [501, 503].includes(error.status)
+                  ? "Testnet profile saving is unavailable right now."
+                  : "These profile details could not be saved.",
+        );
+      } else {
+        toast({
+          title: "Could not save profile",
+          description:
+            "Browser storage may be full or unavailable. Your changes are still here.",
+          variant: "error",
+        });
+      }
+    } finally {
+      if (isCurrent()) {
+        pendingSave.current = undefined;
+        setSaving(false);
+      }
+    }
+  }
 
   const choosePhoto = async (file: File | undefined) => {
     if (!file) return;
@@ -139,7 +299,11 @@ function ProfileEditSession({ address, source, open, onOpenChange }: Props) {
           );
         image.src = data;
       });
-      if (current()) setAvatar(data);
+      if (current()) {
+        setAvatar(data);
+        setPhoto(file);
+        uploadedPhoto.current = undefined;
+      }
     } catch (error) {
       if (current())
         setImageError(
@@ -159,7 +323,10 @@ function ProfileEditSession({ address, source, open, onOpenChange }: Props) {
   return (
     <Dialog
       onOpenChange={(next) => {
-        if (!next) cancelImage();
+        if (!next) {
+          cancelImage();
+          pendingSave.current?.abort();
+        }
         onOpenChange(next);
       }}
       open={open}
@@ -184,31 +351,7 @@ function ProfileEditSession({ address, source, open, onOpenChange }: Props) {
           className={styles.form}
           onSubmit={(event) => {
             event.preventDefault();
-            if (source !== "demo" || reading || savingRef.current) return;
-            savingRef.current = true;
-            setSaving(true);
-            try {
-              saveProfileIdentity(
-                address,
-                { displayName, avatar, bio },
-                source,
-              );
-              toast({
-                title: "Profile updated",
-                variant: "success",
-              });
-              onOpenChange(false);
-            } catch {
-              toast({
-                title: "Could not save profile",
-                description:
-                  "Browser storage may be full or unavailable. Your changes are still here.",
-                variant: "error",
-              });
-            } finally {
-              savingRef.current = false;
-              setSaving(false);
-            }
+            void save();
           }}
         >
           <div className={styles.body}>
@@ -227,6 +370,7 @@ function ProfileEditSession({ address, source, open, onOpenChange }: Props) {
               <div className={styles.photoOptions}>
                 <div className={styles.photoActions}>
                   <Button
+                    disabled={!canEdit || saving}
                     onClick={() => input.current?.click()}
                     size="sm"
                     type="button"
@@ -236,9 +380,12 @@ function ProfileEditSession({ address, source, open, onOpenChange }: Props) {
                   </Button>
                   {avatar && (
                     <Button
+                      disabled={!canEdit || saving}
                       onClick={() => {
                         cancelImage();
                         setAvatar(undefined);
+                        setPhoto(undefined);
+                        uploadedPhoto.current = undefined;
                         setReading(false);
                         setImageError("");
                       }}
@@ -288,6 +435,7 @@ function ProfileEditSession({ address, source, open, onOpenChange }: Props) {
               <Input
                 aria-describedby={`${id}-name-help`}
                 autoComplete="nickname"
+                disabled={!canEdit || saving}
                 id={`${id}-name`}
                 maxLength={PROFILE_DISPLAY_NAME_MAX_LENGTH}
                 onChange={(event) => setDisplayName(event.target.value)}
@@ -299,9 +447,39 @@ function ProfileEditSession({ address, source, open, onOpenChange }: Props) {
                 {tr("Leave blank to use your default username.")}
               </p>
             </div>
-            {source !== "demo" && (
-              <InfoNotice>
-                {tr("Wallet verification is required to save your profile.")}
+            {testnet && !baseline && profile.status === "loading" && (
+              <InfoNotice pending role="status">
+                {tr("Loading profile")}
+              </InfoNotice>
+            )}
+            {testnet && profile.status === "error" && (
+              <InfoNotice role="alert" variant="warning">
+                {tr("Testnet profile data could not load.")}{" "}
+                <button
+                  className="underline"
+                  onClick={profile.refresh}
+                  type="button"
+                >
+                  {tr("Retry")}
+                </button>
+              </InfoNotice>
+            )}
+            {testnet &&
+              profile.status === "ready" &&
+              !profile.record?.canSave && (
+                <InfoNotice>
+                  {tr("Testnet profile saving is unavailable right now.")}
+                </InfoNotice>
+              )}
+            {source !== "demo" &&
+              (!testnet || (canSave && !auth?.authenticated)) && (
+                <InfoNotice>
+                  {tr("Wallet verification is required to save your profile.")}
+                </InfoNotice>
+              )}
+            {saveError && (
+              <InfoNotice role="alert" variant="warning">
+                {tr(saveError)}
               </InfoNotice>
             )}
           </div>
@@ -312,7 +490,12 @@ function ProfileEditSession({ address, source, open, onOpenChange }: Props) {
               {tr("Cancel")}
             </DialogClose>
             <Button
-              disabled={source !== "demo" || reading || saving}
+              disabled={
+                !canEdit ||
+                reading ||
+                saving ||
+                (testnet && !nameChanged && !avatarChanged)
+              }
               size="sm"
               type="submit"
             >

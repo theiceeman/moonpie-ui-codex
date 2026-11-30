@@ -34,26 +34,17 @@ export default function HeaderChainPicker({
     tokenChain,
     supportedOnly,
   );
-  const { setChain } = selection;
   useEffect(() => {
-    const nextChain = tokenChain ?? queryChain;
-    if (
-      selection.hydrated &&
-      nextChain !== undefined &&
-      !(supportedOnly && queryChain === "all" && !tokenChain)
-    ) {
-      setChain(nextChain);
-      if (tokenChain && queryChain !== undefined && queryChain !== tokenChain) {
-        const next = new URLSearchParams(window.location.search);
-        next.set("chain", tokenChain);
-        window.history.replaceState(
-          null,
-          "",
-          `${window.location.pathname}?${next}${window.location.hash}`,
-        );
-      }
+    if (tokenChain && queryChain !== undefined && queryChain !== tokenChain) {
+      const next = new URLSearchParams(window.location.search);
+      next.set("chain", tokenChain);
+      window.history.replaceState(
+        null,
+        "",
+        `${window.location.pathname}?${next}${window.location.hash}`,
+      );
     }
-  }, [queryChain, setChain, supportedOnly, tokenChain, selection.hydrated]);
+  }, [queryChain, tokenChain]);
   return (
     <ChainPicker
       compact={compact}
@@ -61,6 +52,7 @@ export default function HeaderChainPicker({
         if (supportedOnly && value === "all") return;
         if (tokenChain && value !== tokenChain) {
           // A chain filter can leave this token, but cannot move its contract.
+          selection.setChain(value);
           const href = value === "all" ? "/" : `/?chain=${value}`;
           const request = new CustomEvent<NavigationRequest>(
             NAVIGATION_REQUEST,
@@ -72,7 +64,7 @@ export default function HeaderChainPicker({
           if (window.dispatchEvent(request)) router.push(href);
           return;
         }
-        setChain(value);
+        selection.setChain(value);
         const next = new URLSearchParams(window.location.search);
         if (value === "all") next.delete("chain");
         else next.set("chain", value);

@@ -13,6 +13,7 @@ import { useLocale } from "@/components/layout/locale-provider";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { Button } from "@/components/ui/button";
 import { FadedDivider } from "@/components/ui/faded-divider";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import { TokenPrice } from "@/components/ui/token-price";
 import {
@@ -27,9 +28,11 @@ import TokenChangeBadge from "@/features/explore/token-change-badge";
 import TokenFavoriteButton from "@/features/explore/token-favorite-button";
 import { tokenDemoMetrics } from "@/features/explore/token-metrics-demo";
 import { tokenChainKey } from "@/lib/token-chains";
-import { demoTokenDetails } from "@/lib/token-detail-data";
+import { tokenDetailPresentation } from "@/lib/token-detail-presentation";
 import { demoTokenHoldersCount } from "@/lib/token-discussion-demo";
+import { testnetIndexedTokenStatistics } from "@/lib/token-testnet-data";
 import { formatNumber, formatPrice } from "@/lib/utils";
+import { useTokenData } from "./token-data-provider";
 import styles from "./token-detail.module.css";
 import type { TokenChartMetric } from "./token-market-chart";
 import { TokenShareDialog } from "./token-share-dialog";
@@ -48,20 +51,61 @@ export default function TokenOverview({
   const [shareOpen, setShareOpen] = useState(false);
   const { toast } = useToast();
   const market = useMarketDemo();
-  const details = demoTokenDetails(token, market.pools[tokenChainKey(token)]);
+  const presentation = tokenDetailPresentation(
+    token,
+    market.pools[tokenChainKey(token)],
+  );
+  const real = useTokenData();
+  const marketPending = Boolean(token.testnet && real.pending.detail);
+  const details =
+    presentation && real.data
+      ? {
+          ...presentation,
+          totalSupply: real.data.totalSupply,
+          socials: real.data.socials,
+          priceUsd: real.data.priceUsd ?? presentation.priceUsd,
+          priceUsdExact:
+            real.data.priceUsd === undefined
+              ? presentation.priceUsdExact
+              : String(real.data.priceUsd),
+        }
+      : presentation;
   const metrics = tokenDemoMetrics(token);
-  const holders = demoTokenHoldersCount(
+  const actualStats = testnetIndexedTokenStatistics(token, real.data);
+  const demoHolders = demoTokenHoldersCount(
     token,
     market.pools[tokenChainKey(token)],
     market.holderLedgers[tokenChainKey(token)],
   );
+  const holders = token.testnet ? actualStats?.holderCount : demoHolders;
+  const volume24h = token.testnet
+    ? actualStats?.volume24hUsd
+    : metrics.volume24h;
+  const athPrice = actualStats?.allTimePriceHigh ?? actualStats?.knownPriceHigh;
+  const athValuation =
+    actualStats?.allTimeValuationHigh ?? actualStats?.knownValuationHigh;
+  const transactionCount = token.testnet
+    ? actualStats?.transactionCount
+    : metrics.transactions;
+  const marketCap = token.testnet ? actualStats?.valuationUsd : token.marketCap;
+  const price = token.testnet
+    ? actualStats?.priceUsd === undefined
+      ? undefined
+      : String(actualStats.priceUsd)
+    : details?.priceUsdExact;
+  const headlinePending =
+    marketPending &&
+    (metric === "price" ? price === undefined : marketCap === undefined);
+  const changePending = marketPending && actualStats?.movement === undefined;
   const metricLabel = tr(metric === "price" ? "Token price" : "Market cap");
   const metricValue =
     metric === "price" ? (
-      <TokenPrice value={details?.priceUsdExact} />
-    ) : Number.isFinite(token.marketCap) && token.marketCap >= 0 ? (
+      <TokenPrice value={price} />
+    ) : marketCap !== undefined &&
+      Number.isFinite(marketCap) &&
+      marketCap >= 0 ? (
       <AnimatedNumber
-        value={formatPrice(token.marketCap, { maximumFractionDigits: 2 })}
+        value={formatPrice(marketCap, { maximumFractionDigits: 2 })}
       />
     ) : (
       "—"
@@ -70,20 +114,40 @@ export default function TokenOverview({
   const stats = [
     {
       label: "All-time high",
-      value:
-        metrics.athMarketCap === undefined
+      pending:
+        marketPending &&
+        (metric === "price" ? !athPrice : athValuation === undefined),
+      priceValue: metric === "price" ? athPrice?.priceUsd : undefined,
+      hint:
+        token.testnet &&
+        (metric === "price"
+          ? actualStats?.allTimePriceHigh === undefined
+          : actualStats?.allTimeValuationHigh === undefined)
+          ? tr(
+              "All-time high needs complete price history. The available history does not cover this token’s lifetime.",
+            )
+          : undefined,
+      value: token.testnet
+        ? metric === "price" || athValuation === undefined
+          ? "—"
+          : formatPrice(athValuation, {
+              maximumFractionDigits: 2,
+            })
+        : metrics.athMarketCap === undefined
           ? "—"
           : formatPrice(metrics.athMarketCap, { maximumFractionDigits: 2 }),
     },
     {
       label: "24h volume",
+      pending: marketPending && volume24h === undefined,
       value:
-        metrics.volume24h === undefined
+        volume24h === undefined
           ? "—"
-          : formatPrice(metrics.volume24h, { maximumFractionDigits: 2 }),
+          : formatPrice(volume24h, { maximumFractionDigits: 2 }),
     },
     {
       label: "Holders",
+      pending: holders === undefined && marketPending,
       value:
         holders === undefined
           ? "—"
@@ -91,10 +155,17 @@ export default function TokenOverview({
     },
     {
       label: "Transactions",
+      pending: transactionCount === undefined && marketPending,
+      hint:
+        token.testnet &&
+        transactionCount !== undefined &&
+        !actualStats?.transactionCountComplete
+          ? tr("Count from available trading records.")
+          : undefined,
       value:
-        metrics.transactions === undefined
+        transactionCount === undefined
           ? "—"
-          : formatNumber(metrics.transactions, { maximumFractionDigits: 0 }),
+          : formatNumber(transactionCount, { maximumFractionDigits: 0 }),
     },
   ];
 
@@ -108,7 +179,7 @@ export default function TokenOverview({
               className={styles.tokenArt}
               critical
               height={64}
-              src={token.image}
+              src={real.data?.image || token.image}
               width={64}
             />
 
@@ -199,15 +270,43 @@ export default function TokenOverview({
               onClick={() =>
                 onMetricChange(metric === "price" ? "market-cap" : "price")
               }
+              title={
+                metric === "market-cap"
+                  ? tr("Market cap uses token price and total supply.")
+                  : undefined
+              }
               type="button"
             >
               {metricLabel}
               <TransferHorizontal aria-hidden="true" size={15} />
             </button>
-            <p className={styles.tokenPrice}>{metricValue}</p>
+            {headlinePending ? (
+              <div aria-busy="true" className={styles.tokenPrice}>
+                <Skeleton className={styles.priceSkeleton} />
+              </div>
+            ) : (
+              <p className={styles.tokenPrice}>{metricValue}</p>
+            )}
           </div>
-          <div className={styles.priceChange}>
-            <TokenChangeBadge token={token} />
+          <div
+            aria-busy={changePending || undefined}
+            className={styles.priceChange}
+          >
+            {changePending ? (
+              <Skeleton className={styles.changeSkeleton} />
+            ) : (
+              <TokenChangeBadge
+                observation={
+                  token.testnet
+                    ? {
+                        change: actualStats?.movement?.change,
+                        label: tr("24h change"),
+                      }
+                    : undefined
+                }
+                token={token}
+              />
+            )}
             <span>{tr("24h change")}</span>
           </div>
         </div>
@@ -228,9 +327,26 @@ export default function TokenOverview({
         {stats.map((stat, index) => (
           <div className={styles.metric} key={stat.label}>
             {index > 0 && <FadedDivider className={styles.metricDivider} />}
-            <dt>{tr(stat.label)}</dt>
-            <dd>
-              <AnimatedNumber value={stat.value} />
+            <dt>
+              {stat.hint ? (
+                <Tooltip>
+                  <TooltipTrigger render={<span />}>
+                    {tr(stat.label)}
+                  </TooltipTrigger>
+                  <TooltipContent>{stat.hint}</TooltipContent>
+                </Tooltip>
+              ) : (
+                tr(stat.label)
+              )}
+            </dt>
+            <dd aria-busy={stat.pending || undefined}>
+              {stat.pending ? (
+                <Skeleton className={styles.statSkeleton} />
+              ) : stat.priceValue !== undefined ? (
+                <TokenPrice value={String(stat.priceValue)} />
+              ) : (
+                <AnimatedNumber value={stat.value} />
+              )}
             </dd>
           </div>
         ))}

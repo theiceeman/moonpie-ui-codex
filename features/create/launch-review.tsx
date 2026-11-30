@@ -27,8 +27,10 @@ import { OverlayCloseButton } from "@/components/ui/overlay-close-button";
 import { type ToastVariant, useToast } from "@/components/ui/toast";
 import type { Token, TokenChain } from "@/constants/types";
 import { useLaunchpadDemo } from "@/features/demo/launchpad-demo-provider";
+import { useExecutionMode } from "@/features/execution/launchpad-execution-boundary";
+import { useLaunchpadExecution } from "@/features/execution/launchpad-execution-provider";
+import { useOptionalTestnetAssets } from "@/features/profile/testnet-assets-provider";
 import { useWallet } from "@/features/wallet/wallet-provider";
-import { formatBridgeBalance } from "@/lib/bridge-amount";
 import {
   createDemoLaunchExecutor,
   type DemoLaunchDeployment,
@@ -42,12 +44,17 @@ import {
   estimateDemoLaunch,
 } from "@/lib/launch-estimate-demo";
 import { tokenHref } from "@/lib/record-identity";
+import { TESTNET_MARKETS } from "@/lib/testnet/market-api";
+import { formatLaunchAmount } from "@/lib/token-amount-format";
 import { TOKEN_CHAINS } from "@/lib/token-chains";
 import type { LaunchFormValues } from "@/lib/validations/token-schema";
 import { WALLET_AUTH_COPY } from "@/lib/wallet-auth-copy";
+import { CreationFee } from "./creation-fee";
 import { launchAllocationQuantity } from "./launch-allocation";
+import { launchExecutionNotice } from "./launch-execution-policy";
 import { LaunchProgress } from "./launch-progress";
 import styles from "./launch-review.module.css";
+import { TestnetLaunchReview } from "./testnet-launch-review";
 
 const stageCopy: Record<DemoLaunchProgress["stage"], string> = {
   "checking-network": "Checking Asset Chain",
@@ -62,7 +69,16 @@ const stageCopy: Record<DemoLaunchProgress["stage"], string> = {
 };
 const stageOrder = Object.keys(stageCopy);
 
-export function LaunchReview({
+export type LaunchReviewProps = Parameters<typeof LaunchReviewBody>[0];
+
+/** One approved review design; environment-specific handlers cannot simulate real settlement. */
+export function LaunchReview(props: LaunchReviewProps) {
+  const mode = useExecutionMode();
+  if (mode === "testnet") return <TestnetLaunchReview {...props} />;
+  return <LaunchReviewBody {...props} key={mode} />;
+}
+
+function LaunchReviewBody({
   chain,
   details,
   active,
@@ -86,12 +102,17 @@ export function LaunchReview({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t: tr } = useLocale();
-
+  const execution = useLaunchpadExecution();
+  const simulation = execution.mode === "demo";
+  const assets = useOptionalTestnetAssets();
   const demo = useLaunchpadDemo();
   const wallet = useWallet();
   const actualWalletConnected = Boolean(wallet.address);
   const hasSampleWallet =
-    demo.preview && !actualWalletConnected && Boolean(demo.account);
+    simulation &&
+    demo.preview &&
+    !actualWalletConnected &&
+    Boolean(demo.account);
   const { toast } = useToast();
   const id = useId();
   const [phase, setPhase] = useState<
@@ -129,12 +150,23 @@ export function LaunchReview({
   const reviewChain = checkpoint?.chain ?? chain;
   const reviewEstimate = checkpoint ? acceptedEstimate : estimate;
   const payment = TOKEN_CHAINS[reviewChain];
+  const paymentAsset = assets?.networks
+    .find((network) => network.chainId === TESTNET_MARKETS[reviewChain].chainId)
+    ?.snapshot?.assets.find(
+      (asset) =>
+        asset.address?.toLowerCase() ===
+          TESTNET_MARKETS[reviewChain].payment.toLowerCase() &&
+        asset.status === "ready",
+    );
+  const paymentSymbol = simulation
+    ? payment.paymentSymbol
+    : (paymentAsset?.symbol ?? "—");
   const initialBuyLabel =
     details.mode === "quick" && details.initialBuyUnit === "token"
       ? `$${details.symbol}`
-      : payment.paymentSymbol;
+      : paymentSymbol;
   const allocationQuantity =
-    details.mode === "structured"
+    simulation && details.mode === "structured"
       ? launchAllocationQuantity(details.percentage)
       : undefined;
   const initialBuyUnits =
@@ -145,7 +177,8 @@ export function LaunchReview({
     details.mode === "structured" ||
     (initialBuyUnits !== undefined && initialBuyUnits > BigInt(0));
   const economicsUnavailable =
-    !checkpoint && (chain !== "assetchain" || (hasSampleWallet && !estimate));
+    !simulation ||
+    (!checkpoint && (chain !== "assetchain" || (hasSampleWallet && !estimate)));
   const insufficient = Boolean(
     demo.account && !checkpoint && estimate && !estimate.affordable,
   );
@@ -302,6 +335,7 @@ export function LaunchReview({
             : undefined;
 
   const start = () => {
+    if (!simulation) return;
     if (!active || controller.current) return;
     setMessage("");
     if (actualWalletConnected || economicsUnavailable) return;
@@ -403,6 +437,7 @@ export function LaunchReview({
   };
 
   const continueGate = () => {
+    if (!simulation) return;
     if (!active || controller.current) return;
     if (actualWalletConnected || insufficient || economicsUnavailable) return;
     setMessage("");
@@ -586,7 +621,12 @@ export function LaunchReview({
                   <dt>
                     {checkpoint ? tr("Deployment chain") : tr("Blockchain")}
                   </dt>
-                  <dd>{TOKEN_CHAINS[reviewChain].name}</dd>
+                  <dd>
+                    {TOKEN_CHAINS[reviewChain].name}
+                    {!simulation
+                      ? ` ${tr(execution.mode === "testnet" ? "Testnet" : "Mainnet")}`
+                      : ""}
+                  </dd>
                 </div>
                 <div>
                   <dt>{tr("Launch type")}</dt>
@@ -605,25 +645,27 @@ export function LaunchReview({
                   <dd>
                     {details.mode === "structured"
                       ? `${details.percentage}%`
-                      : `${details.liquidityAmount || "0"} ${initialBuyLabel}`}
+                      : `${formatLaunchAmount(details.liquidityAmount || "0")} ${initialBuyLabel}`}
                   </dd>
                 </div>
-                {details.mode === "structured" && allocationQuantity && (
+                {details.mode === "structured" && (
                   <div>
                     <dt>{tr("Tokens received")}</dt>
                     <dd>
-                      {formatBridgeBalance(allocationQuantity)} $
-                      {details.symbol}
+                      {allocationQuantity
+                        ? formatLaunchAmount(allocationQuantity)
+                        : "—"}{" "}
+                      ${details.symbol}
                     </dd>
                   </div>
                 )}
                 <div>
                   <dt>{tr("Creation fee")}</dt>
                   <dd>
-                    <span className={styles.free}>{tr("Free")}</span>
+                    <CreationFee amount={simulation ? 0 : undefined} />
                   </dd>
                 </div>
-                {hasPurchase && reviewEstimate && (
+                {hasPurchase && (reviewEstimate || !simulation) && (
                   <>
                     {(details.mode === "structured" ||
                       details.initialBuyUnit === "token") && (
@@ -634,21 +676,25 @@ export function LaunchReview({
                             : tr("Purchase cost")}
                         </dt>
                         <dd>
-                          {formatBridgeBalance(reviewEstimate.purchaseCost)}{" "}
-                          {reviewEstimate.paymentSymbol}
+                          {reviewEstimate
+                            ? formatLaunchAmount(reviewEstimate.purchaseCost)
+                            : "—"}{" "}
+                          {paymentSymbol}
                         </dd>
                       </div>
                     )}
                     <div>
                       <dt>{tr("Transaction fee")}</dt>
                       <dd>
-                        {formatBridgeBalance(reviewEstimate.transactionFee)}{" "}
-                        {reviewEstimate.paymentSymbol}
+                        {reviewEstimate
+                          ? formatLaunchAmount(reviewEstimate.transactionFee)
+                          : "—"}{" "}
+                        {paymentSymbol}
                       </dd>
                     </div>
                   </>
                 )}
-                {reviewEstimate && (
+                {(reviewEstimate || !simulation) && (
                   <div className={styles.total}>
                     <dt>
                       {checkpoint
@@ -656,14 +702,16 @@ export function LaunchReview({
                         : tr("Estimated total")}
                     </dt>
                     <dd>
-                      {formatBridgeBalance(reviewEstimate.totalCost)}{" "}
-                      {reviewEstimate.paymentSymbol}
+                      {reviewEstimate
+                        ? formatLaunchAmount(reviewEstimate.totalCost)
+                        : "—"}{" "}
+                      {paymentSymbol}
                     </dd>
                   </div>
                 )}
               </dl>
             )}
-            {chain === "bnb" && !checkpoint && (
+            {simulation && chain === "bnb" && !checkpoint && (
               <output aria-live="polite" className={styles.notice}>
                 {tr(
                   "A launch quote for {symbol} on {network} is required to continue.",
@@ -674,7 +722,7 @@ export function LaunchReview({
                 )}
               </output>
             )}
-            {actualWalletConnected && phase !== "success" && (
+            {simulation && actualWalletConnected && phase !== "success" && (
               <output aria-live="polite" className={styles.notice}>
                 {tr("A launch quote is required to continue with this wallet.")}
                 {checkpoint
@@ -682,6 +730,14 @@ export function LaunchReview({
                       " Reconnect the original sample wallet to finish saving.",
                     )
                   : ""}
+              </output>
+            )}
+            {!simulation && (
+              <output aria-live="polite" className={styles.notice}>
+                {tr(
+                  launchExecutionNotice(execution.mode, chain) ??
+                    "Mainnet execution is disabled.",
+                )}
               </output>
             )}
             {recoveryChainChanged && checkpoint && phase !== "success" && (
@@ -826,33 +882,35 @@ export function LaunchReview({
                   size="sm"
                   type="button"
                 >
-                  {actualWalletConnected
-                    ? tr("Waiting for quote")
-                    : recoveryChainChanged && checkpoint
-                      ? tr("Waiting for {value0}", {
-                          value0: TOKEN_CHAINS[checkpoint.chain].name,
-                        })
-                      : economicsUnavailable
-                        ? tr("Waiting for quote")
-                        : insufficient
-                          ? tr("Insufficient balance")
-                          : phase === "gate"
-                            ? gate === "recovery-wallet"
-                              ? tr("Waiting for original wallet")
-                              : gate === "wallet"
-                                ? tr("Connect Wallet")
-                                : gate === "network"
-                                  ? tr("Switch to Asset Chain")
-                                  : gate === "auth"
-                                    ? WALLET_AUTH_COPY.action
-                                    : checkpoint
-                                      ? tr("Retry saving details")
-                                      : tr("Launch token")
-                            : phase === "error"
-                              ? checkpoint
-                                ? tr("Retry saving details")
-                                : tr("Try again")
-                              : tr("Launch token")}
+                  {!simulation
+                    ? tr("Launch unavailable")
+                    : actualWalletConnected
+                      ? tr("Waiting for quote")
+                      : recoveryChainChanged && checkpoint
+                        ? tr("Waiting for {value0}", {
+                            value0: TOKEN_CHAINS[checkpoint.chain].name,
+                          })
+                        : economicsUnavailable
+                          ? tr("Waiting for quote")
+                          : insufficient
+                            ? tr("Insufficient balance")
+                            : phase === "gate"
+                              ? gate === "recovery-wallet"
+                                ? tr("Waiting for original wallet")
+                                : gate === "wallet"
+                                  ? tr("Connect Wallet")
+                                  : gate === "network"
+                                    ? tr("Switch to Asset Chain")
+                                    : gate === "auth"
+                                      ? WALLET_AUTH_COPY.action
+                                      : checkpoint
+                                        ? tr("Retry saving details")
+                                        : tr("Launch token")
+                              : phase === "error"
+                                ? checkpoint
+                                  ? tr("Retry saving details")
+                                  : tr("Try again")
+                                : tr("Launch token")}
                 </Button>
                 {!checkpoint && (
                   <DialogClose

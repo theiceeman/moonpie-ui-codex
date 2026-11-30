@@ -9,6 +9,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { useLaunchpadDemo } from "@/features/demo/launchpad-demo-provider";
 import { LaunchpadWalletControl } from "@/features/demo/launchpad-wallet-control";
 import { useMarketDemo } from "@/features/demo/market-demo-provider";
+import { useExecutionMode } from "@/features/execution/launchpad-execution-boundary";
+import { useTestnetMarkets } from "@/features/execution/testnet-market-provider";
+import { tokenRouteChain } from "@/features/explore/chain-selection-storage";
 import { getTokenChain } from "@/lib/token-chains";
 import { resolveTokenRoute } from "@/lib/token-contract-identity";
 import { cn } from "@/lib/utils";
@@ -30,10 +33,16 @@ export default function SiteHeader() {
   const isReward = pathname === "/reward";
   const { tokens } = useMarketDemo();
   const { createdTokens } = useLaunchpadDemo();
+  const mode = useExecutionMode();
+  const real = useTestnetMarkets();
+  const records =
+    mode === "testnet"
+      ? real.tokens
+      : mode === "demo"
+        ? [...createdTokens, ...tokens]
+        : [];
   const tokenId = isToken ? pathname.split("/")[2] : undefined;
-  const token = tokenId
-    ? resolveTokenRoute([...createdTokens, ...tokens], tokenId)
-    : undefined;
+  const token = tokenId ? resolveTokenRoute(records, tokenId) : undefined;
   const hasPageTitle = isCreate || isProfile || isToken || isReward;
   return (
     <header className="sticky top-0 z-20 min-w-0 border-border border-b bg-background/95 backdrop-blur-xl">
@@ -94,7 +103,10 @@ export default function SiteHeader() {
             <HeaderChainPicker
               supportedOnly={isCreate}
               tokenChain={
-                isReward ? "assetchain" : token && getTokenChain(token)
+                isReward
+                  ? "assetchain"
+                  : (tokenRouteChain(pathname) ??
+                    (token && getTokenChain(token)))
               }
             />
           </Suspense>

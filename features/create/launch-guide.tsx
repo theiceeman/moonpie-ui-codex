@@ -11,11 +11,13 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { PRODUCT_LINKS } from "@/constants/links";
+import { useExecutionMode } from "@/features/execution/launchpad-execution-boundary";
 import styles from "./launch-guide.module.css";
 
 /** V1 launch choices, presented alongside the current frontend review flow. */
 export function LaunchGuide({ mode }: { mode: "quick" | "structured" }) {
   const { t } = useLocale();
+  const executionMode = useExecutionMode();
   const titleId = useId();
   return (
     <section aria-labelledby={titleId} className={styles.card}>
@@ -49,9 +51,11 @@ export function LaunchGuide({ mode }: { mode: "quick" | "structured" }) {
       </h2>
       <p>
         {t(
-          mode === "quick"
-            ? "Token creation is free. Quick Launch lets you add an optional first buy. Leave it empty to launch without a purchase or its transaction fee."
-            : "Token creation is free. Structured Launch lets you reserve 10% to 50% of the token supply for your team. Review the token purchase amount and transaction fee before continuing.",
+          executionMode !== "demo"
+            ? "Review your token details before continuing. Your wallet confirms the next step."
+            : mode === "quick"
+              ? "Token creation is free. Quick Launch lets you add an optional first buy. Leave it empty to launch without a purchase or its transaction fee."
+              : "Token creation is free. Structured Launch lets you reserve 10% to 50% of the token supply for your team. Review the token purchase amount and transaction fee before continuing.",
         )}
       </p>
     </section>

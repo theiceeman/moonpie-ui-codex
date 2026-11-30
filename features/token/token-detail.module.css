@@ -352,6 +352,19 @@
   width: 16px;
   height: 16px;
 }
+.priceSkeleton {
+  width: min(8em, 100%);
+  height: 1em;
+}
+.changeSkeleton {
+  width: 64px;
+  height: 30px;
+  border-radius: 999px;
+}
+.statSkeleton {
+  width: min(64px, 100%);
+  height: 14px;
+}
 .metrics {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -465,15 +478,57 @@
 .tradeSegment {
   width: 100%;
 }
+.tradeHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+.tradeSettings {
+  display: grid;
+  gap: 14px;
+  width: min(320px, 100%);
+  padding: 16px;
+  font-size: 14px;
+}
+.tradeSettings p {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.slippageInput {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 999px;
+  background: var(--muted);
+}
+.slippageInput > span:last-child {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.slippageInput input {
+  width: 60px;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--foreground);
+  text-align: right;
+}
 .tradeSegmentOption {
   height: 44px;
   font-size: 15px;
 }
 .tradeHeading {
-  margin: 0 0 18px;
+  margin: 0;
   font-family: var(--font-heading);
   font-size: 20px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .tradeTabs {
   gap: 22px;

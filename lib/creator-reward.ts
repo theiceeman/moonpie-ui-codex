@@ -11,15 +11,18 @@ export type RewardScenario =
   | "loading"
   | "error";
 
-/** Human-unit decimals, not unformatted contract integers. Live metadata is unconnected. */
-export type RewardSettings = Readonly<{
-  source: "demo";
-  asset: "xRWA";
-  decimals: number;
-  min_valid_referrals_no_for_claiming_rewards: number;
-  min_volume_for_valid_referral: RewardAmount;
-  min_revenue_earned_before_claiming_rewards: RewardAmount;
-}>;
+/** Human-unit programme amounts, not raw ERC20 balances or contract integers. */
+export type RewardSettings = Readonly<
+  {
+    decimals: number;
+    min_valid_referrals_no_for_claiming_rewards: number;
+    min_volume_for_valid_referral: RewardAmount;
+    min_revenue_earned_before_claiming_rewards: RewardAmount;
+  } & (
+    | { source: "demo"; asset: "xRWA" }
+    | { source: "testnet"; asset: "Reward units" }
+  )
+>;
 
 export type LeaderboardRow = Readonly<{
   rank: number;
@@ -41,7 +44,7 @@ export type RewardReferralRow = Readonly<{
   isValid: boolean;
   allTimeTradingVolume: RewardAmount;
   totalRevenueEarnedForReferrer: RewardAmount;
-  tier: Readonly<{
+  tier?: Readonly<{
     name: string;
     min_trade_volume: RewardAmount;
     max_trade_volume: RewardAmount;
@@ -55,7 +58,7 @@ export type RewardClaimHistory = Readonly<
     id: string;
     amount: RewardAmount;
     createdAt: number;
-    status: "confirmed";
+    status: "confirmed" | "recorded";
   } & (
     | { source: "demo"; transaction?: never }
     | { source: "wallet"; transaction?: BridgeTransactionReference }
@@ -117,7 +120,7 @@ function units(amount: RewardAmount, decimals: number) {
 
 /** Rounded display only. Review and ledger amounts retain every source digit. */
 export function formatRewardAmount(
-  value: RewardAmount,
+  value: RewardAmount | undefined,
   {
     maximumFractionDigits = 2,
     minimumFractionDigits = 0,
@@ -164,7 +167,10 @@ function progress(current: bigint, minimum: bigint) {
 
 /** Matches the active V1 >= checks; claimable is deliberately a separate field. */
 export function rewardEligibility(
-  account: RewardAccount,
+  account: Pick<
+    RewardAccount,
+    "current" | "currentClaimableRevenue" | "totalValidReferrals"
+  >,
   settings: RewardSettings,
 ) {
   const decimalsValid =
@@ -259,6 +265,7 @@ export function createRewardClaimReview(
 ): RewardClaimReview | undefined {
   if (
     settledBooks.has(book) ||
+    settings.source !== "demo" ||
     !contextAllowsClaim(book, context) ||
     !rewardEligibility(book, settings).canClaim ||
     !Number.isSafeInteger(now) ||

@@ -1,14 +1,15 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
 import { type ComponentProps, useRef } from "react";
+import { useLocale } from "@/components/layout/locale-provider";
 import type { Button } from "@/components/ui/button";
+import { Button as DisabledButton } from "@/components/ui/button";
+import { useExecutionMode } from "@/features/execution/launchpad-execution-boundary";
 import { useChainSelection } from "@/features/explore/chain-selection-provider";
 import { ConnectedAccountControl } from "@/features/wallet/connected-account-control";
 import WalletControl from "@/features/wallet/wallet-control";
 import { useWallet } from "@/features/wallet/wallet-provider";
 import { demoProfilePortfolio } from "@/lib/profile-portfolio-demo";
-import { tokenChainSelectionFromQuery } from "@/lib/token-chains";
 import { useLaunchpadDemo } from "./launchpad-demo-provider";
 import { useMarketDemo } from "./market-demo-provider";
 
@@ -26,13 +27,19 @@ export function LaunchpadWalletControl({
   compactOnMobile?: boolean;
 }) {
   const wallet = useWallet();
+  const executionMode = useExecutionMode();
+  const { t: tr } = useLocale();
   const demo = useLaunchpadDemo();
   const market = useMarketDemo();
   const selection = useChainSelection();
-  const params = useSearchParams();
-  const chain =
-    tokenChainSelectionFromQuery(params.get("chain")) ?? selection.chain;
+  const chain = selection.chain;
   const triggerRef = useRef<HTMLButtonElement>(null);
+  if (executionMode === "mainnet")
+    return (
+      <DisabledButton className={buttonClassName} disabled size={buttonSize}>
+        {tr("Mainnet is not enabled")}
+      </DisabledButton>
+    );
   if (hideDisconnected && !wallet.address && (!demo.preview || !demo.account))
     return null;
   if (wallet.address || !demo.preview || !demo.account)

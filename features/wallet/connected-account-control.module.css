@@ -148,6 +148,12 @@
   color: var(--loss-text);
 }
 
+.pnlValue[data-flat] {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--muted);
+}
+
 .provider {
   display: flex;
   align-items: center;

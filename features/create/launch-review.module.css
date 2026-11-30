@@ -42,6 +42,68 @@
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.testnetPopup[data-slot="dialog-popup"] {
+  gap: 16px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.testnetPopup > * {
+  flex-shrink: 0;
+}
+.testnetBody {
+  display: grid;
+  gap: 14px;
+  min-width: 0;
+}
+.identity.testnetIdentity {
+  margin-bottom: 0;
+}
+.receiptCard {
+  padding: 14px;
+  border-radius: var(--radius-menu);
+  background: var(--secondary);
+}
+.receiptCard .receiptHash {
+  margin-top: 12px;
+}
+.receiptHash {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--launch-divider);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.receiptHash dt {
+  color: var(--muted-foreground);
+}
+.receiptHash dd {
+  margin-inline-start: auto;
+}
+.receiptLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding-inline: 4px;
+  border-radius: 6px;
+  color: var(--primary);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+.receiptLink:hover {
+  text-decoration: underline;
+}
+.receiptLink:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
 .identity {
   display: flex;
   align-items: center;
@@ -108,11 +170,13 @@
   border-top: 1px solid var(--launch-divider);
 }
 .free {
+  display: inline-flex;
   padding: 3px 8px;
   border-radius: 999px;
   background: color-mix(in srgb, var(--success) 12%, transparent);
   color: var(--success-text);
   font-size: 12px;
+  font-weight: 600;
 }
 .details .total {
   margin-top: 2px;
@@ -187,7 +251,8 @@
   }
 
   .details,
-  .exploreLink {
+  .exploreLink,
+  .receiptHash {
     font-size: var(--mobile-text-control);
   }
 

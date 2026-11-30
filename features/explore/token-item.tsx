@@ -8,6 +8,7 @@ import { ProgressRing } from "@/components/ui/progress-motion";
 import type { Token } from "@/constants/types";
 import { CreatorLink } from "@/features/profile/creator-identity";
 import { tokenHref } from "@/lib/record-identity";
+import { tokenChainKey } from "@/lib/token-chains";
 import AnimatedTokenValue from "./animated-token-value";
 import styles from "./explore.module.css";
 import TokenChangeBadge from "./token-change-badge";
@@ -24,16 +25,22 @@ export default function TokenItem({
   showCreators?: boolean;
 }) {
   const { locale, t } = useLocale();
-  const marketCap = Number.isFinite(token.marketCap)
+  const cap = token.testnet ? token.testnet.valuationUsd : token.marketCap;
+  const hasMarketCap = cap !== undefined && Number.isFinite(cap);
+  const marketCap = hasMarketCap
     ? new Intl.NumberFormat(locale, {
         style: "currency",
         currency: "USD",
         notation: "compact",
         maximumFractionDigits: 1,
-      }).format(token.marketCap)
+      }).format(cap)
     : t("Unavailable");
   return (
-    <div className={`relative ${styles.gridCard}`} data-token-card>
+    <div
+      className={`relative ${styles.gridCard}`}
+      data-explore-market={token.testnet ? tokenChainKey(token) : undefined}
+      data-token-card
+    >
       <Link
         aria-label={t("View {value0} ({value1})", {
           value0: token.name,
@@ -42,6 +49,7 @@ export default function TokenItem({
         className="group/token-card relative flex w-full justify-between gap-1 rounded-[20px] border border-border bg-background p-1 focus-visible:outline-2 focus-visible:outline-primary"
         data-token-link
         href={tokenHref(token)}
+        prefetch={false}
       >
         <div className="relative aspect-square h-36.5 w-full max-w-36.5 overflow-hidden rounded-2xl bg-muted sm:rounded-[17px] md:h-37.5 md:max-w-37.5">
           <ImageComponent
@@ -94,7 +102,7 @@ export default function TokenItem({
       >
         <TokenFavoriteButton token={token} />
       </div>
-      {showCreators ? (
+      {showCreators && token.owner ? (
         <CreatorLink
           avatarClassName="size-4.25 rounded-full"
           avatarSize={17}

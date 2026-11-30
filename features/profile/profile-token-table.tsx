@@ -59,7 +59,7 @@ export function ProfileTokenTable({ tokens }: { tokens: readonly Token[] }) {
           <th scope="col">{tr("Market cap")}</th>
           <th scope="col">{tr("Created")}</th>
           <th scope="col">
-            <span className="sr-only">{tr("Favorite")}</span>
+            <span className="sr-only">{tr("Wishlist")}</span>
           </th>
         </tr>
       </thead>

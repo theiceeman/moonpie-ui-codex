@@ -9,6 +9,7 @@ import {
   type FormEvent,
   useEffect,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -20,7 +21,9 @@ import { useLocale } from "@/components/layout/locale-provider";
 import { useTheme } from "@/components/layout/theme-provider";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { Button } from "@/components/ui/button";
+import { LoadingRegion } from "@/components/ui/page-loading";
 import { ResponsivePanel } from "@/components/ui/responsive-panel";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/toast";
 import {
   Tooltip,
@@ -28,9 +31,11 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import type { Token } from "@/constants/types";
+import { useRewardAccount } from "@/features/creator-reward/reward-session-provider";
 import { useLaunchpadDemo } from "@/features/demo/launchpad-demo-provider";
 import { LaunchpadWalletControl } from "@/features/demo/launchpad-wallet-control";
 import { useMarketDemo } from "@/features/demo/market-demo-provider";
+import { useExecutionMode } from "@/features/execution/launchpad-execution-boundary";
 import { useCreatorPresentation } from "@/features/profile/creator-identity";
 import { useWallet } from "@/features/wallet/wallet-provider";
 import { useMediaQuery } from "@/hooks/use-media-query";
@@ -39,6 +44,12 @@ import {
   createMoonTalkUnreadState,
   observeMoonTalkUnread,
 } from "@/lib/moon-talk-unread";
+import {
+  moonTalkSwitchIntent,
+  projectMoonTalkReplies,
+  type MoonTalkComment as RealMoonTalkComment,
+} from "@/lib/testnet/moontalk-api";
+import { RewardSessionError } from "@/lib/testnet/reward-session";
 import { formatTokenQuantity } from "@/lib/token-amount-format";
 import { tokenChainKey } from "@/lib/token-chains";
 import {
@@ -59,8 +70,13 @@ import {
   toggleDemoCommentLike,
 } from "@/lib/token-discussion-demo";
 import { tokenTradeContextKey } from "@/lib/token-trade-bar";
+import {
+  connectSelectedWallet,
+  testnetWalletNetwork,
+} from "@/lib/wallet/network";
 import { WALLET_AUTH_COPY } from "@/lib/wallet-auth-copy";
 import styles from "./token-chat.module.css";
+import { useTokenData } from "./token-data-provider";
 import { useTradeWorkspace } from "./trade-workspace";
 
 const subscribeHydration = () => () => {};
@@ -69,6 +85,9 @@ const serverHydrated = () => false;
 type AuthorHolding =
   | { quantity: string; isHolder: boolean; positionClosed?: boolean }
   | undefined;
+type TalkComment = DemoTokenComment & {
+  quotedReply?: { id: string; author: string; message: string };
+};
 
 function CommentAuthor({ address }: { address: string }) {
   const identity = useCreatorPresentation(address);
@@ -168,9 +187,11 @@ function Message({
   now,
   onLike,
   onReply,
+  reactionsAvailable = true,
 }: {
-  comment: DemoTokenComment;
-  replies?: readonly DemoTokenComment[];
+  reactionsAvailable?: boolean;
+  comment: TalkComment;
+  replies?: readonly TalkComment[];
   account?: string;
   canLike: boolean;
   canPost: boolean;
@@ -214,6 +235,16 @@ function Message({
             {demoCommentAge(comment, now, tr, locale)}
           </span>
         </div>
+        {comment.quotedReply && (
+          <a
+            className={styles.replyTarget}
+            href={`#moon-talk-${comment.quotedReply.id}`}
+          >
+            <Reply aria-hidden="true" />
+            {tr("Replying to ")}
+            <CommentAuthor address={comment.quotedReply.author} />
+          </a>
+        )}
         <p className={styles.messageText}>{comment.message}</p>
         <div className={styles.messageActions}>
           <button
@@ -228,7 +259,9 @@ function Message({
             type="button"
           >
             <Heart aria-hidden="true" />
-            <AnimatedNumber value={String(comment.likes)} />
+            <AnimatedNumber
+              value={reactionsAvailable ? String(comment.likes) : "—"}
+            />
           </button>
           {!comment.parentId ? (
             <button
@@ -260,6 +293,7 @@ function Message({
                 now={now}
                 onLike={onLike}
                 onReply={onReply}
+                reactionsAvailable={reactionsAvailable}
                 symbol={symbol}
               />
             ))}
@@ -283,6 +317,9 @@ export default function TokenComments({
 
   const demo = useLaunchpadDemo();
   const wallet = useWallet();
+  const mode = useExecutionMode();
+  const verifiedWallet = useRewardAccount();
+  const realMode = mode === "testnet" && Boolean(token.testnet);
   const market = useMarketDemo();
   const workspace = useTradeWorkspace();
   const animation = useOptionalAnimationPreferences();
@@ -293,7 +330,35 @@ export default function TokenComments({
     serverHydrated,
   );
   const { toast } = useToast();
-  const [comments, setComments] = useState(() => demoTokenComments(token));
+  const real = useTokenData();
+  const [acceptedComments, setAcceptedComments] = useState<{
+    key: string;
+    comments: readonly RealMoonTalkComment[];
+    previous?: readonly RealMoonTalkComment[];
+  }>();
+  const roomKey = `${token.chain}:${token.testnet?.factory}:${token.testnet?.backendId}`;
+  const indexedComments =
+    real.data?.comments.status === "ready"
+      ? real.data.comments.data
+      : undefined;
+  const realComments =
+    acceptedComments?.key === roomKey &&
+    (indexedComments === undefined ||
+      indexedComments === acceptedComments.previous)
+      ? acceptedComments.comments
+      : indexedComments;
+  const [localComments, setComments] = useState(() => demoTokenComments(token));
+  const comments: readonly TalkComment[] | undefined = token.testnet
+    ? realComments
+      ? projectMoonTalkReplies(realComments).map((row) => ({
+          ...row,
+          tokenKey: tokenChainKey(token),
+          ageSeconds: 0,
+          likes: 0,
+          likedBy: [],
+        }))
+      : undefined
+    : localComments;
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string>();
   const [announcement, setAnnouncement] = useState("");
@@ -303,6 +368,9 @@ export default function TokenComments({
     session: string;
   }>();
   const [now, setNow] = useState(0);
+  const [posting, setPosting] = useState(false);
+  const [switching, setSwitching] = useState(false);
+  const postInFlight = useRef(false);
   const [qualification, setQualification] = useState<MoonTalkQualification>();
   const [signIn, setSignIn] = useState<{
     key: string;
@@ -313,18 +381,26 @@ export default function TokenComments({
   const input = useRef<HTMLTextAreaElement>(null);
   const timeline = useRef<HTMLElement>(null);
   const inputId = useId();
-  const account = hydrated ? (wallet.address ?? demo.account) : undefined;
+  const account = hydrated
+    ? realMode
+      ? wallet.address
+      : (wallet.address ?? demo.account)
+    : undefined;
   const source =
     hydrated && wallet.address
       ? ("wallet" as const)
-      : hydrated && demo.preview
+      : hydrated && demo.preview && !realMode
         ? ("demo" as const)
         : ("public" as const);
   const session = {
     account,
     source,
-    authenticated: hydrated && demo.authenticated,
-    sessionKey: demo.sessionKey,
+    authenticated:
+      hydrated &&
+      (realMode ? verifiedWallet?.authenticated === true : demo.authenticated),
+    sessionKey: realMode
+      ? (verifiedWallet?.sessionKey ?? "testnet-public")
+      : demo.sessionKey,
     balanceEvidence: workspace?.balanceEvidence,
   };
   const context = { ...session, token };
@@ -342,7 +418,7 @@ export default function TokenComments({
     })),
     selfAddress: account,
     active,
-    baselineIds: incomingEvents
+    baselineIds: (realMode ? [] : incomingEvents)
       .filter(
         (event) =>
           event.tokenKey === key &&
@@ -363,13 +439,48 @@ export default function TokenComments({
     setQualification(currentQualification);
   const policy = moonTalkPolicy(context, currentQualification);
   const sample = source === "demo" && isDemoWalletAccount(account);
-  const canLike = canUseDemoDiscussion(session) && comments !== undefined;
-  const canPost = policy.canPost && comments !== undefined;
+  const canLike =
+    !token.testnet && canUseDemoDiscussion(session) && comments !== undefined;
+  const matchingNetwork = Boolean(
+    token.testnet && wallet.chainId === token.testnet.chainId,
+  );
+  const canPost = realMode
+    ? Boolean(
+        account &&
+          matchingNetwork &&
+          verifiedWallet?.authenticated &&
+          comments !== undefined,
+      )
+    : !token.testnet && policy.canPost && comments !== undefined;
   const activeReply =
-    reply?.session === demo.sessionKey ? reply.comment : undefined;
-  const signing =
-    signIn?.key === demo.sessionKey && sample && !demo.authenticated;
-  const sessionKey = demo.sessionKey;
+    reply?.session === session.sessionKey ? reply.comment : undefined;
+  const signing = realMode
+    ? verifiedWallet?.verifying === true
+    : signIn?.key === demo.sessionKey && sample && !demo.authenticated;
+  const sessionKey = session.sessionKey;
+  const switchContext = moonTalkSwitchIntent({
+    mode,
+    account: wallet.address,
+    chain: token.chain,
+    chainId: token.testnet?.chainId,
+    tokenId: token.testnet?.backendId,
+    exchangeAddress: token.testnet?.exchangeAddress,
+    tokenAddress: token.contractAddress,
+    factory: token.testnet?.factory,
+  });
+  const actionContext = `${switchContext}:${wallet.chainId}:${sessionKey}`;
+  const latestContext = useRef({
+    key: actionContext,
+    switchKey: switchContext,
+    provider: wallet.provider,
+  });
+  useLayoutEffect(() => {
+    latestContext.current = {
+      key: actionContext,
+      switchKey: switchContext,
+      provider: wallet.provider,
+    };
+  }, [actionContext, switchContext, wallet.provider]);
   const setAuthenticated = demo.setAuthenticated;
   const incomingAuthor = useMemo(
     () =>
@@ -381,6 +492,7 @@ export default function TokenComments({
     [token, key, market.pools, market.holderLedgers],
   );
   const incomingAvailable =
+    !realMode &&
     comments !== undefined &&
     comments.length < DEMO_COMMENT_LIMIT &&
     Boolean(incomingAuthor);
@@ -427,6 +539,16 @@ export default function TokenComments({
   ]);
   const holdings = useMemo(() => {
     const rows = new Map<string, AuthorHolding>();
+    if (realMode) {
+      if (real.data?.holders.status === "ready")
+        for (const row of real.data.holders.data)
+          if (row.role === "wallet")
+            rows.set(row.address.toLowerCase(), {
+              quantity: row.quantity,
+              isHolder: row.quantity !== "0",
+            });
+      return rows;
+    }
     for (const address of new Set(
       comments?.map((comment) => comment.author.toLowerCase()),
     ))
@@ -440,9 +562,22 @@ export default function TokenComments({
         }),
       );
     return rows;
-  }, [comments, token, key, market.pools, market.holderLedgers]);
+  }, [
+    comments,
+    token,
+    key,
+    market.pools,
+    market.holderLedgers,
+    realMode,
+    real.data,
+  ]);
   const authorHoldings = new Map(holdings);
-  if (account && source !== "public")
+  if (realMode && account && workspace?.realBalances?.token !== undefined)
+    authorHoldings.set(account.toLowerCase(), {
+      quantity: workspace.realBalances.token,
+      isHolder: workspace.realBalances.token !== "0",
+    });
+  else if (!realMode && account && source !== "public")
     authorHoldings.set(
       account.toLowerCase(),
       policy.quantity === undefined
@@ -479,17 +614,113 @@ export default function TokenComments({
   const hasLocal = comments?.some((comment) => comment.createdAt !== undefined);
   useEffect(() => {
     if (!hasLocal) return;
+    setNow(Date.now());
     const timer = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(timer);
   }, [hasLocal]);
 
-  function submit(event: FormEvent) {
+  async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!canPost || !comments) return;
+    if (!canPost || !comments || postInFlight.current) return;
     const problem = demoCommentError(message);
     if (problem) {
       setError(problem);
       input.current?.focus();
+      return;
+    }
+    if (realMode) {
+      if (
+        !verifiedWallet ||
+        !token.testnet?.backendId ||
+        !token.chain ||
+        !token.contractAddress ||
+        !account
+      )
+        return;
+      const expected = actionContext;
+      const body = {
+        chain: token.chain,
+        tokenId: token.testnet.backendId,
+        exchangeAddress: token.testnet.exchangeAddress,
+        tokenAddress: token.contractAddress,
+        factory: token.testnet.factory,
+        account,
+        message,
+        ...(activeReply ? { parentId: activeReply.id } : {}),
+      };
+      postInFlight.current = true;
+      setPosting(true);
+      setError(undefined);
+      try {
+        const accepted = await verifiedWallet.runAuthenticated(
+          async (session, signal) => {
+            if (
+              latestContext.current.key !== expected ||
+              session.scope.chainId !== token.testnet?.chainId ||
+              session.scope.account.toLowerCase() !== account.toLowerCase()
+            )
+              throw new RewardSessionError("changed");
+            const response = await fetch("/api/launchpad/testnet/moontalk", {
+              method: "POST",
+              headers: {
+                Authorization: `Bearer ${session.token}`,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify(body),
+              cache: "no-store",
+              credentials: "omit",
+              redirect: "error",
+              signal,
+            });
+            if (response.status === 401)
+              throw new RewardSessionError("expired");
+            if (!response.ok)
+              throw new Error(
+                response.status === 409
+                  ? "The original message is no longer available. Refresh the conversation and try again."
+                  : "Your message could not be sent. Try again.",
+              );
+            const value = (await response.json()) as {
+              accepted?: boolean;
+              account?: string;
+              tokenId?: string;
+              chainId?: number;
+              comments?: readonly RealMoonTalkComment[];
+            };
+            if (
+              value.accepted !== true ||
+              value.account?.toLowerCase() !== account.toLowerCase() ||
+              value.tokenId !== token.testnet?.backendId ||
+              value.chainId !== token.testnet?.chainId
+            )
+              throw new Error("Your message could not be sent. Try again.");
+            return value;
+          },
+        );
+        if (latestContext.current.key !== expected) return;
+        if (accepted.comments)
+          setAcceptedComments({
+            key: roomKey,
+            comments: accepted.comments,
+            previous: indexedComments,
+          });
+        setMessage("");
+        setReply(undefined);
+        setError(undefined);
+        setAnnouncement(activeReply ? tr("Reply sent.") : tr("Message sent."));
+        real.refresh();
+        input.current?.focus();
+      } catch (failure) {
+        if (latestContext.current.key === expected)
+          setError(
+            failure instanceof Error
+              ? failure.message
+              : "Your message could not be sent. Try again.",
+          );
+      } finally {
+        postInFlight.current = false;
+        setPosting(false);
+      }
       return;
     }
     try {
@@ -564,7 +795,7 @@ export default function TokenComments({
     }
   }
   function insertEmoji(emoji: string) {
-    if (!canPost) return;
+    if (!canPost || posting) return;
     const start = input.current?.selectionStart ?? message.length;
     const end = input.current?.selectionEnd ?? start;
     const next = message.slice(0, start) + emoji + message.slice(end);
@@ -593,16 +824,24 @@ export default function TokenComments({
       (b.createdAt ?? -b.ageSeconds * 1000),
   );
   const roots = ordered.filter((comment) => !comment.parentId);
-  const note =
-    comments === undefined
-      ? tr("MoonTalk for this token isn’t connected yet.")
-      : policy.reason === "connect"
-        ? tr("Connect your wallet to join MoonTalk.")
-        : policy.reason === "verify"
-          ? tr("Verify your wallet to join MoonTalk.")
-          : tr("Hold at least $1 of {symbol} to join MoonTalk.", {
-              symbol: token.symbol,
-            });
+  const realLoading = Boolean(token.testnet && real.pending.detail);
+  const note = realMode
+    ? !account
+      ? tr("Connect your wallet to join MoonTalk.")
+      : !matchingNetwork
+        ? tr("Switch your wallet to the token’s testnet to join MoonTalk.")
+        : tr("Verify your wallet to join MoonTalk.")
+    : token.testnet
+      ? tr("Posting is not connected for this wallet yet.")
+      : comments === undefined
+        ? tr("MoonTalk for this token isn’t connected yet.")
+        : policy.reason === "connect"
+          ? tr("Connect your wallet to join MoonTalk.")
+          : policy.reason === "verify"
+            ? tr("Verify your wallet to join MoonTalk.")
+            : tr("Hold at least $1 of {symbol} to join MoonTalk.", {
+                symbol: token.symbol,
+              });
   return (
     <div className={styles.chat}>
       <output aria-atomic="true" aria-live="polite" className="sr-only">
@@ -623,7 +862,7 @@ export default function TokenComments({
             <Message
               account={account}
               canLike={canLike}
-              canPost={canPost}
+              canPost={canPost && !posting}
               comment={comment}
               holdings={authorHoldings}
               key={comment.id}
@@ -633,11 +872,24 @@ export default function TokenComments({
                 setReply({ comment: value, session: sessionKey });
                 input.current?.focus();
               }}
+              reactionsAvailable={!token.testnet}
               replies={ordered.filter((value) => value.parentId === comment.id)}
               symbol={token.symbol}
             />
           ))}
         </section>
+      ) : realLoading ? (
+        <LoadingRegion className={styles.timeline} label="Loading MoonTalk…">
+          {[0, 1, 2].map((row) => (
+            <div className={styles.messageRow} key={row}>
+              <Skeleton className={styles.avatar} media />
+              <div className={`${styles.messageContent} grid gap-2`}>
+                <Skeleton className="h-3 w-24 rounded-full" />
+                <Skeleton className="h-4 w-full max-w-60 rounded-full" />
+              </div>
+            </div>
+          ))}
+        </LoadingRegion>
       ) : (
         <div className={styles.empty}>
           <strong>
@@ -678,7 +930,7 @@ export default function TokenComments({
             </button>
           </div>
         ) : null}
-        <form className={styles.composer} onSubmit={submit}>
+        <form aria-busy={posting} className={styles.composer} onSubmit={submit}>
           <ResponsivePanel
             className={styles.emojiPanel}
             headerClassName={styles.emojiHeader}
@@ -689,7 +941,7 @@ export default function TokenComments({
               <button
                 aria-label={tr("Add an emoji")}
                 className={styles.iconButton}
-                disabled={!canPost}
+                disabled={!canPost || posting}
                 type="button"
               >
                 <SmileCircle aria-hidden="true" />
@@ -709,7 +961,7 @@ export default function TokenComments({
             aria-describedby={`${inputId}-note${error ? ` ${inputId}-error` : ""}`}
             aria-invalid={Boolean(error)}
             className={styles.messageInput}
-            disabled={!canPost}
+            disabled={!canPost || posting}
             id={inputId}
             maxLength={DEMO_COMMENT_MAX_LENGTH}
             onChange={(event) => {
@@ -739,7 +991,7 @@ export default function TokenComments({
           <button
             aria-label={activeReply ? tr("Send reply") : tr("Send message")}
             className={styles.sendButton}
-            disabled={!canPost || !message.trim()}
+            disabled={!canPost || posting || !message.trim()}
             type="submit"
           >
             <Plain aria-hidden="true" />
@@ -762,11 +1014,54 @@ export default function TokenComments({
             {tr(error)}
           </p>
         ) : null}
-        {!canPost && policy.reason === "connect" ? (
+        {realMode &&
+        account &&
+        (!matchingNetwork || !verifiedWallet?.authenticated) ? (
+          <div className={styles.gate}>
+            <Button
+              aria-busy={signing || switching}
+              disabled={signing || switching}
+              onClick={async () => {
+                setError(undefined);
+                focusAfterSignIn.current = true;
+                try {
+                  if (!matchingNetwork && wallet.provider && token.chain) {
+                    const provider = wallet.provider,
+                      expected = switchContext;
+                    setSwitching(true);
+                    await connectSelectedWallet({
+                      provider,
+                      network: testnetWalletNetwork(token.chain),
+                      isCurrent: () =>
+                        latestContext.current.provider === provider &&
+                        latestContext.current.switchKey === expected,
+                    });
+                  } else await verifiedWallet?.verifyWallet();
+                } catch (failure) {
+                  setError(
+                    failure instanceof Error
+                      ? failure.message
+                      : "Wallet verification could not be completed. Try again.",
+                  );
+                } finally {
+                  setSwitching(false);
+                }
+              }}
+              size="sm"
+            >
+              {!matchingNetwork
+                ? tr("Switch network")
+                : signing
+                  ? WALLET_AUTH_COPY.pending
+                  : WALLET_AUTH_COPY.action}
+            </Button>
+          </div>
+        ) : !canPost && (realMode ? !account : policy.reason === "connect") ? (
           <div className={styles.gate}>
             <LaunchpadWalletControl disconnectedLabel={tr("Connect wallet")} />
           </div>
-        ) : !canPost &&
+        ) : !realMode &&
+          !canPost &&
           policy.reason === "verify" &&
           sample &&
           comments !== undefined ? (
@@ -783,7 +1078,7 @@ export default function TokenComments({
               {signing ? WALLET_AUTH_COPY.pending : WALLET_AUTH_COPY.action}
             </Button>
           </div>
-        ) : !canPost && source === "wallet" ? (
+        ) : !realMode && !canPost && source === "wallet" ? (
           <p className={styles.integrationNote}>
             {tr("Wallet holdings and MoonTalk are not connected yet.")}
           </p>

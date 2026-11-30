@@ -2,6 +2,7 @@ import {
   type TokenChainFilter,
   tokenChainSelectionFromQuery,
 } from "../../lib/token-chains.ts";
+import { parseTokenContractRoute } from "../../lib/token-contract-identity.ts";
 
 export const CHAIN_SELECTION_STORAGE_KEY = "moonpie:discovery-chain:v1";
 
@@ -35,4 +36,28 @@ export function resolveInitialChainSelection(
   return (
     tokenChainSelectionFromQuery(query) ?? parseChainSelection(stored) ?? "all"
   );
+}
+
+export function tokenRouteChain(pathname: string) {
+  const token = /^\/token\/([^/]+)\/?$/.exec(pathname)?.[1];
+  if (!token) return;
+  try {
+    return parseTokenContractRoute(decodeURIComponent(token))?.chain;
+  } catch {
+    // The token page handles invalid route segments.
+  }
+}
+
+/** A deployment's chain applies only to its route. */
+export function resolveLaunchpadRouteChain(
+  pathname: string,
+  query: string | null,
+  selected: TokenChainFilter,
+): TokenChainFilter {
+  if (pathname === "/reward") return "assetchain";
+  const chain =
+    tokenRouteChain(pathname) ??
+    tokenChainSelectionFromQuery(query) ??
+    selected;
+  return pathname === "/create" && chain === "all" ? "assetchain" : chain;
 }

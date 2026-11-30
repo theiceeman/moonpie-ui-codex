@@ -1,14 +1,18 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import {
   createContext,
   type ReactNode,
+  type RefObject,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
+import { useExecutionMode } from "@/features/execution/launchpad-execution-boundary";
 import {
   createRewardClaimReview,
   isRewardClaimReviewCurrent,
@@ -29,44 +33,147 @@ import {
   updateDemoRewardReferralCode,
 } from "@/lib/creator-reward-demo";
 import { isDemoWalletAccount } from "@/lib/demo-wallet-identities";
+import type { TestnetPublicRewards } from "@/lib/testnet/reward-api";
+import type {
+  TestnetRewardAccountSnapshot,
+  WalletRewardAccount,
+} from "@/lib/testnet/reward-session";
 import { useLaunchpadDemo } from "../demo/launchpad-demo-provider";
 import { useWallet } from "../wallet/wallet-provider";
+import {
+  rewardIdentityForExecution,
+  rewardViewForExecution,
+  testnetRewardSnapshotAfterRefresh,
+} from "./reward-execution-boundary";
+import { useRewardAccount } from "./reward-session-provider";
 
 type CreatorRewardState = Readonly<{
   source: RewardSource;
+  unit: "xRWA" | "Reward units";
   account?: string;
-  accountData?: RewardAccount;
+  accountData?: RewardAccount | WalletRewardAccount;
   leaderboard: readonly LeaderboardRow[];
-  settings: RewardSettings;
+  settings?: RewardSettings;
   eligibility?: ReturnType<typeof rewardEligibility>;
-  loadState: "ready" | "loading" | "error" | "empty";
+  loadState: "ready" | "loading" | "error" | "empty" | "unavailable";
   scenario: RewardScenario;
   generation: number;
+  publicScope?: "programme";
+  publicPosition?: LeaderboardRow;
+  publicLoadState?: "ready" | "loading" | "error" | "unavailable";
+  publicRefreshing?: boolean;
+  publicComplete?: boolean;
+  publicOmitted?: number;
+  refresh: () => void;
   setScenario: (scenario: RewardScenario) => void;
   reset: () => void;
   createClaimReview: () => RewardClaimReview | undefined;
   isClaimReviewCurrent: (review: RewardClaimReview) => boolean;
   settleClaim: (review: RewardClaimReview) => boolean;
-  updateReferralCode: (code: string) => boolean;
+  updateReferralCode: (code: string) => boolean | Promise<boolean>;
+  walletAuthenticated?: boolean;
+  walletVerifying?: boolean;
+  walletSessionKey?: string;
+  walletError?: string;
+  privateSnapshot?: TestnetRewardAccountSnapshot;
+  verifyWallet?: () => Promise<void>;
 }>;
 
 const RewardContext = createContext<CreatorRewardState | null>(null);
+type DemoRewardArchive = {
+  scenario: RewardScenario;
+  resetRevision: number;
+  books: ReadonlyMap<string, RewardAccount>;
+};
 
 export function useCreatorReward() {
   const context = useContext(RewardContext);
+  const mode = useExecutionMode();
+  const wallet = useWallet();
+  const privateAccount = useRewardAccount();
   if (!context)
     throw new Error("useCreatorReward requires CreatorRewardProvider");
-  return context;
+  const identity = rewardIdentityForExecution(mode, context, wallet.address);
+  if (mode !== "testnet" || !privateAccount) return identity;
+  const data = privateAccount.snapshot?.account;
+  const eligibility =
+    data?.current.tradingRevenue !== undefined &&
+    data.current.referralRevenue !== undefined &&
+    data.currentClaimableRevenue !== undefined &&
+    data.totalValidReferrals !== undefined &&
+    identity.settings
+      ? rewardEligibility(
+          {
+            current: {
+              tradingRevenue: data.current.tradingRevenue,
+              referralRevenue: data.current.referralRevenue,
+            },
+            currentClaimableRevenue: data.currentClaimableRevenue,
+            totalValidReferrals: data.totalValidReferrals,
+          },
+          identity.settings,
+        )
+      : undefined;
+  return {
+    ...identity,
+    accountData: privateAccount.snapshot?.account,
+    loadState: privateAccount.loadState,
+    walletAuthenticated: privateAccount.authenticated,
+    walletVerifying: privateAccount.verifying,
+    walletSessionKey: privateAccount.sessionKey,
+    walletError: privateAccount.error,
+    privateSnapshot: privateAccount.snapshot,
+    eligibility,
+    verifyWallet: privateAccount.verifyWallet,
+    updateReferralCode: privateAccount.updateReferralCode,
+    refresh: () => {
+      context.refresh();
+      privateAccount.refresh();
+    },
+  };
 }
 
 export function CreatorRewardProvider({ children }: { children: ReactNode }) {
+  const mode = useExecutionMode();
+  // Preserve the inactive preview book without mounting its actuators in real modes.
+  const archive = useRef<DemoRewardArchive | undefined>(undefined);
+  const [modeScope, setModeScope] = useState({ mode, epoch: 0 });
+  const epoch = modeScope.mode === mode ? modeScope.epoch : modeScope.epoch + 1;
+  if (modeScope.mode !== mode) setModeScope({ mode, epoch });
+  return mode === "demo" ? (
+    <DemoCreatorRewardProvider archive={archive} epoch={epoch}>
+      {children}
+    </DemoCreatorRewardProvider>
+  ) : (
+    <PublicCreatorRewardProvider mode={mode}>
+      {children}
+    </PublicCreatorRewardProvider>
+  );
+}
+
+function DemoCreatorRewardProvider({
+  children,
+  archive,
+  epoch,
+}: {
+  children: ReactNode;
+  archive: RefObject<DemoRewardArchive | undefined>;
+  epoch: number;
+}) {
   const wallet = useWallet();
   const demo = useLaunchpadDemo();
-  const [scenario, setScenarioState] = useState<RewardScenario>("ready");
-  const [resetRevision, setResetRevision] = useState(0);
-  const [books, setBooks] = useState<ReadonlyMap<string, RewardAccount>>(
-    () => new Map(),
+  const [scenario, setScenarioState] = useState<RewardScenario>(
+    () => archive.current?.scenario ?? "ready",
   );
+  const [resetRevision, setResetRevision] = useState(
+    () => archive.current?.resetRevision ?? 0,
+  );
+  const [books, setBooks] = useState<ReadonlyMap<string, RewardAccount>>(
+    () => archive.current?.books ?? new Map(),
+  );
+  useEffect(() => {
+    archive.current = { scenario, resetRevision, books };
+  }, [archive, scenario, resetRevision, books]);
   const source: RewardSource = wallet.address
     ? "wallet"
     : demo.preview && isDemoWalletAccount(demo.account)
@@ -115,7 +222,7 @@ export function CreatorRewardProvider({ children }: { children: ReactNode }) {
     context: {
       source,
       account,
-      sessionKey: demo.sessionKey,
+      sessionKey: `${demo.sessionKey}:reward:${epoch}`,
       network: demo.network,
       generation,
       authenticated: demo.authenticated,
@@ -240,6 +347,7 @@ export function CreatorRewardProvider({ children }: { children: ReactNode }) {
   const value = useMemo<CreatorRewardState>(
     () => ({
       source,
+      unit: "xRWA",
       account,
       accountData,
       leaderboard: loadState === "ready" ? CREATOR_REWARD_DEMO_LEADERBOARD : [],
@@ -250,6 +358,7 @@ export function CreatorRewardProvider({ children }: { children: ReactNode }) {
       loadState,
       scenario,
       generation,
+      refresh: () => setScenario("ready"),
       setScenario,
       reset,
       createClaimReview,
@@ -273,6 +382,146 @@ export function CreatorRewardProvider({ children }: { children: ReactNode }) {
     ],
   );
 
+  return (
+    <RewardContext.Provider value={value}>{children}</RewardContext.Provider>
+  );
+}
+
+const unavailableRewards: CreatorRewardState = {
+  source: "public",
+  unit: "Reward units",
+  leaderboard: [],
+  loadState: "unavailable",
+  scenario: "ready",
+  generation: 0,
+  refresh: () => {},
+  setScenario: () => {},
+  reset: () => {},
+  createClaimReview: () => undefined,
+  isClaimReviewCurrent: () => false,
+  settleClaim: () => false,
+  updateReferralCode: () => false,
+};
+
+/** Public reads never construct a Demo book or inherit its authentication/settlement methods. */
+function PublicCreatorRewardProvider({
+  children,
+  mode,
+}: {
+  children: ReactNode;
+  mode: "testnet" | "mainnet";
+}) {
+  const wallet = useWallet();
+  const pathname = usePathname();
+  const active = pathname === "/reward" || pathname.startsWith("/profile/");
+  const [revision, setRevision] = useState(0);
+  const refresh = useCallback(() => setRevision((value) => value + 1), []);
+  const [publicRead, setPublicRead] = useState<{
+    mode: string;
+    state: "loading" | "ready" | "error" | "unavailable";
+    snapshot?: TestnetPublicRewards;
+  }>({ mode, state: mode === "testnet" ? "loading" : "unavailable" });
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Refresh explicitly aborts/restarts this public observation.
+  useEffect(() => {
+    if (mode !== "testnet" || !active) return;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let running = false;
+    const load = async () => {
+      if (controller.signal.aborted || running) return;
+      if (document.hidden) {
+        timer = setTimeout(load, 30_000);
+        return;
+      }
+      running = true;
+      setPublicRead((current) => ({
+        mode,
+        state: "loading",
+        snapshot: current.mode === mode ? current.snapshot : undefined,
+      }));
+      try {
+        const response = await fetch("/api/launchpad/testnet/rewards", {
+          cache: "no-store",
+          credentials: "omit",
+          signal: AbortSignal.any([
+            controller.signal,
+            AbortSignal.timeout(15_000),
+          ]),
+        });
+        if (!response.ok) throw Error("The reward service is unavailable.");
+        const value = (await response.json()) as TestnetPublicRewards;
+        if (
+          value.environment !== "testnet" ||
+          value.scope !== "programme" ||
+          value.denomination !== "unknown" ||
+          !Array.isArray(value.leaderboard) ||
+          value.leaderboard.some(
+            (row) =>
+              typeof row.wallet !== "string" ||
+              !/^0x[\da-f]{40}$/i.test(row.wallet) ||
+              typeof row.name !== "string" ||
+              !Number.isSafeInteger(row.rank),
+          ) ||
+          !["ready", "error"].includes(value.leaderboardState) ||
+          !["ready", "error"].includes(value.settingsState) ||
+          (value.settings &&
+            (value.settings.source !== "testnet" ||
+              value.settings.asset !== "Reward units"))
+        )
+          throw Error("Invalid reward response.");
+        if (!controller.signal.aborted)
+          setPublicRead((current) => ({
+            mode,
+            state: value.leaderboardState,
+            snapshot: testnetRewardSnapshotAfterRefresh(
+              value,
+              current.mode === mode ? current.snapshot : undefined,
+            ),
+          }));
+      } catch {
+        if (!controller.signal.aborted)
+          setPublicRead((current) => ({
+            mode,
+            state: "error",
+            snapshot: current.mode === mode ? current.snapshot : undefined,
+          }));
+      } finally {
+        running = false;
+        if (!controller.signal.aborted) timer = setTimeout(load, 30_000);
+      }
+    };
+    const visible = () => {
+      if (!document.hidden && !running) {
+        clearTimeout(timer);
+        void load();
+      }
+    };
+    void load();
+    document.addEventListener("visibilitychange", visible);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", visible);
+    };
+  }, [mode, active, revision]);
+  const current =
+    publicRead.mode === mode
+      ? publicRead
+      : { state: "unavailable" as const, snapshot: undefined };
+  const value = rewardViewForExecution(
+    mode,
+    unavailableRewards,
+    wallet.address,
+    {
+      snapshot: current.snapshot,
+      state:
+        current.state === "loading" && current.snapshot
+          ? current.snapshot.leaderboardState
+          : current.state,
+      refreshing: current.state === "loading",
+      refresh,
+    },
+  );
   return (
     <RewardContext.Provider value={value}>{children}</RewardContext.Provider>
   );

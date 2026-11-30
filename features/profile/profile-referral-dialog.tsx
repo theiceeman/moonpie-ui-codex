@@ -43,19 +43,28 @@ export function ProfileReferralDialog({
   const [origin, setOrigin] = useState("");
   const copySerial = useRef(0);
   const matchingAccount =
-    source === "demo" &&
-    rewards.source === "demo" &&
+    source === rewards.source &&
     rewards.account?.toLowerCase() === address.toLowerCase() &&
     rewards.accountData?.account.toLowerCase() === address.toLowerCase();
   const canShare =
-    matchingAccount && demo.authenticated && demo.isAuthenticated();
+    matchingAccount &&
+    (source === "demo"
+      ? demo.authenticated && demo.isAuthenticated()
+      : rewards.walletAuthenticated);
   const referral =
     canShare && rewards.accountData?.referralCode
       ? profileReferralUrl(origin, rewards.accountData.referralCode)
       : undefined;
-  const contextKey = `${demo.sessionKey}:${rewards.generation}`;
-  const current = useRef({ address, source, open, referral, contextKey });
-  current.current = { address, source, open, referral, contextKey };
+  const contextKey = `${rewards.walletSessionKey ?? demo.sessionKey}:${rewards.generation}`;
+  const current = useRef({
+    address,
+    source,
+    open,
+    referral,
+    contextKey,
+    canShare,
+  });
+  current.current = { address, source, open, referral, contextKey, canShare };
   const { toast } = useToast();
   useEffect(() => {
     ++copySerial.current;
@@ -138,7 +147,8 @@ export function ProfileReferralDialog({
                   current.current.source === source &&
                   current.current.referral === referral &&
                   current.current.contextKey === contextKey &&
-                  demo.isAuthenticated();
+                  current.current.canShare &&
+                  (source !== "demo" || demo.isAuthenticated());
                 try {
                   if (!stillCurrent()) return;
                   await navigator.clipboard.writeText(referral);

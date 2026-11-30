@@ -11,6 +11,7 @@ import {
   useState,
 } from "react";
 import type { Token, TokenChain } from "@/constants/types";
+import { useExecutionMode } from "@/features/execution/launchpad-execution-boundary";
 import { useWallet } from "@/features/wallet/wallet-provider";
 import {
   DEMO_WALLET_ACCOUNTS,
@@ -116,6 +117,88 @@ type LaunchpadDemoState = {
 };
 
 const DemoContext = createContext<LaunchpadDemoState | null>(null);
+
+const noChange = () => {};
+const unavailable = () => false;
+const noTokens: Token[] = [];
+const noEvents: readonly DemoMoonTalkIncomingEvent[] = [];
+
+/** The real product tree cannot inherit a sample account or simulation authority. */
+export function LaunchpadRealContextBoundary({
+  children,
+}: {
+  children: ReactNode;
+}) {
+  const base = useLaunchpadDemo();
+  const wallet = useWallet();
+  const mode = useExecutionMode();
+  const wishlistScope = `${mode}:${wallet.address?.toLowerCase() ?? "guest"}`;
+  const [wishlists, setWishlists] = useState<Record<string, string[]>>({});
+  const favoriteKeys = wishlists[wishlistScope] ?? [];
+  const value: LaunchpadDemoState = {
+    ...base,
+    preview: false,
+    revision: 0,
+    account: wallet.address,
+    sessionKey: `${mode}:${wallet.walletId ?? "none"}:${wallet.address?.toLowerCase() ?? "disconnected"}:${wallet.chainId ?? "none"}`,
+    network:
+      wallet.chainId === 42421
+        ? "assetchain"
+        : wallet.chainId === 97
+          ? "bnb"
+          : "unsupported",
+    createdTokens: noTokens,
+    favoriteKeys,
+    toggleFavorite: (key) =>
+      setWishlists((current) => {
+        const list = current[wishlistScope] ?? [];
+        return {
+          ...current,
+          [wishlistScope]: list.includes(key)
+            ? list.filter((item) => item !== key)
+            : [...list, key],
+        };
+      }),
+    authenticated: false,
+    isAuthenticated: unavailable,
+    setAuthenticated: noChange,
+    connectDemo: noChange,
+    disconnectDemo: noChange,
+    resetDemo: noChange,
+    setSimulatedWallet: noChange,
+    setNetwork: noChange,
+    alignSampleNetwork: noChange,
+    setNetworkOutcome: noChange,
+    setAuthOutcome: noChange,
+    setAllowanceScenario: noChange,
+    revokeTradeAllowances: noChange,
+    prepareTradeAllowance: unavailable,
+    hasTradeAllowance: unavailable,
+    approveTradeAllowance: unavailable,
+    settleWithAllowance: unavailable,
+    quoteOutcome: "error",
+    setQuoteOutcome: noChange,
+    tradeOutcome: "error",
+    setTradeOutcome: noChange,
+    setTradeAvailability: noChange,
+    launchScenario: "deploy-error",
+    setLaunchScenario: noChange,
+    moonTalkRoom: undefined,
+    moonTalkIncomingEvents: noEvents,
+    registerMoonTalkRoom: () => noChange,
+    requestMoonTalkIncoming: unavailable,
+    registerCreatedToken: () => {
+      throw new Error("A simulated launch cannot be registered outside Demo.");
+    },
+    sampleFillRequest: 0,
+    sampleFillPending: false,
+    sampleFillStatus: "idle",
+    requestSampleFill: noChange,
+    consumeSampleFill: unavailable,
+    reportSampleFill: noChange,
+  };
+  return <DemoContext.Provider value={value}>{children}</DemoContext.Provider>;
+}
 
 export function useLaunchpadDemo() {
   const context = useContext(DemoContext);
@@ -226,9 +309,7 @@ export function LaunchpadDemoProvider({ children }: { children: ReactNode }) {
     },
     [],
   );
-  const provider = wallet.walletId
-    ? wallet.available[wallet.walletId]?.provider
-    : undefined;
+  const provider = wallet.provider;
   const walletIdentity = `${wallet.walletId}:${wallet.address?.toLowerCase()}:${wallet.chainId}`;
   const [providerSession, setProviderSession] = useState({
     provider,

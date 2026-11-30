@@ -982,6 +982,10 @@
   .dataTable td {
     padding-inline: 0;
   }
+  .dataTable[data-kind] tr[data-unavailable] td {
+    display: block;
+    grid-column: 1 / -1;
+  }
   .activityLinks a {
     min-height: 44px;
   }

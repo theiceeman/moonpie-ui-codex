@@ -262,6 +262,15 @@
 .balanceChart > div {
   width: 100%;
 }
+.chartUnavailable {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 100%;
+  width: 100%;
+  color: var(--muted-foreground);
+  font-size: 12px;
+}
 .balanceHeading {
   display: flex;
   align-items: center;
@@ -483,6 +492,9 @@
 .quantity {
   display: block;
 }
+.quantity[data-exact] {
+  overflow-wrap: anywhere;
+}
 .quantitySymbol {
   display: block;
   margin-top: 5px;
@@ -683,6 +695,14 @@
   color: var(--muted-foreground);
   font-size: 12px;
 }
+.totalPnl [data-flat],
+.pnl [data-flat] {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--muted);
+  color: var(--muted-foreground);
+}
+
 .totalPnl [data-direction="positive"],
 .pnl[data-direction="positive"],
 .holdingChart[data-direction="positive"] {

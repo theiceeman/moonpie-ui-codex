@@ -14,9 +14,9 @@ import type { RewardSettings, rewardEligibility } from "@/lib/creator-reward";
 import styles from "./reward-requirements.module.css";
 
 type RewardRequirementsProps = {
-  eligibility: ReturnType<typeof rewardEligibility>;
-  settings: RewardSettings;
-  validReferrals: number;
+  eligibility?: ReturnType<typeof rewardEligibility>;
+  settings?: RewardSettings;
+  validReferrals?: number;
 };
 
 export function RewardRequirements({
@@ -26,21 +26,24 @@ export function RewardRequirements({
 }: RewardRequirementsProps) {
   const { t: tr } = useLocale();
 
-  const minimumRevenue = settings.min_revenue_earned_before_claiming_rewards;
-  const minimumReferrals = settings.min_valid_referrals_no_for_claiming_rewards;
-  const noRevenueMinimum = /^0+(?:\.0+)?$/.test(minimumRevenue);
+  const minimumRevenue = settings?.min_revenue_earned_before_claiming_rewards;
+  const minimumReferrals =
+    settings?.min_valid_referrals_no_for_claiming_rewards;
+  const noRevenueMinimum =
+    minimumRevenue !== undefined && /^0+(?:\.0+)?$/.test(minimumRevenue);
   const noReferralMinimum = minimumReferrals === 0;
   // These are requirement counters. The reward dashboard retains the full totals.
-  const revenue = eligibility.valid
-    ? formatBridgeBalance(
-        eligibility.revenueMet ? minimumRevenue : eligibility.currentRevenue,
-      )
-    : "—";
+  const revenue =
+    eligibility?.valid && minimumRevenue !== undefined
+      ? formatBridgeBalance(
+          eligibility.revenueMet ? minimumRevenue : eligibility.currentRevenue,
+        )
+      : "—";
   const referralCount = Math.min(
-    validReferrals,
-    minimumReferrals,
+    validReferrals ?? 0,
+    minimumReferrals ?? 0,
   ).toLocaleString("en-US");
-  const referralTarget = minimumReferrals.toLocaleString("en-US");
+  const referralTarget = minimumReferrals?.toLocaleString("en-US") ?? "—";
 
   return (
     <fieldset className={styles.requirements}>
@@ -57,11 +60,15 @@ export function RewardRequirements({
           </p>
         </InfoModal>
       </legend>
-      {eligibility.valid ? (
+      {eligibility?.valid &&
+      settings &&
+      minimumRevenue !== undefined &&
+      minimumReferrals !== undefined &&
+      validReferrals !== undefined ? (
         <div className={styles.goals}>
           <RequirementProgress
             current={revenue}
-            currentSuffix={settings.asset}
+            currentSuffix={tr(settings.asset)}
             label={tr("Earned revenue")}
             met={eligibility.revenueMet}
             noMinimum={noRevenueMinimum}
@@ -75,7 +82,7 @@ export function RewardRequirements({
                     {
                       current: revenue,
                       target: formatBridgeBalance(minimumRevenue),
-                      asset: settings.asset,
+                      asset: tr(settings.asset),
                     },
                   )}${eligibility.revenueMet ? ` ${tr("Requirement met.")}` : ""}`
             }
@@ -101,6 +108,19 @@ export function RewardRequirements({
             }
           />
         </div>
+      ) : settings &&
+        minimumRevenue !== undefined &&
+        minimumReferrals !== undefined ? (
+        <p className={styles.unavailable}>
+          {tr(
+            "Minimum revenue: {amount} {asset}. Minimum valid referrals: {count}.",
+            {
+              amount: formatBridgeBalance(minimumRevenue),
+              asset: tr(settings.asset),
+              count: referralTarget,
+            },
+          )}
+        </p>
       ) : (
         <p className={styles.unavailable}>
           {tr("Claim requirements are currently unavailable.")}

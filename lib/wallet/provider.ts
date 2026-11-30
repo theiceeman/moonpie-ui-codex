@@ -5,7 +5,8 @@ export type WalletId =
   | "trust"
   | "uniswap"
   | "rabby"
-  | "coinbase";
+  | "coinbase"
+  | "walletconnect";
 
 export type EthereumProvider = {
   request: (args: {
@@ -90,6 +91,12 @@ export const WALLET_OPTIONS: {
     installUrl: "https://www.coinbase.com/wallet/downloads",
     icon: "/assets/wallet/coinbase.svg",
   },
+  {
+    id: "walletconnect",
+    name: "WalletConnect",
+    installUrl: "https://walletconnect.com/",
+    icon: "/assets/wallet/walletconnect.svg",
+  },
 ];
 
 export function identifyWallet(
@@ -167,5 +174,11 @@ export function walletErrorMessage(error: unknown): string {
   if (code === 4100) return "This wallet has not authorized MoonPie.";
   if (code === 4900 || code === 4901)
     return "Your wallet is disconnected from the network.";
+  if (code === "wrong-chain")
+    return "Your wallet has not switched to the selected testnet.";
+  if (code === "wrong-account")
+    return "The selected wallet account changed. Connect and review again.";
+  if (code === "walletconnect-unavailable")
+    return "WalletConnect is not configured for this network.";
   return "The wallet could not connect. Check the wallet and try again.";
 }

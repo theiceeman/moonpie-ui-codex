@@ -2,7 +2,7 @@
 
 import { Gallery } from "@solar-icons/react-perf/BoldDuotone";
 import { useReducedMotion } from "framer-motion";
-import { useId } from "react";
+import { type ReactNode, useId } from "react";
 import ImageComponent from "@/components/image-component";
 import { useOptionalAnimationPreferences } from "@/components/layout/animation-preferences";
 import { useLocale } from "@/components/layout/locale-provider";
@@ -14,12 +14,14 @@ export function LaunchProgress({
   stageLabel,
   progress,
   maxProgress = 8,
+  footer,
 }: {
   imageUrl?: string;
   symbol: string;
   stageLabel: string;
   progress?: number;
   maxProgress?: number;
+  footer?: ReactNode;
 }) {
   const { t: tr } = useLocale();
 
@@ -105,6 +107,7 @@ export function LaunchProgress({
           </span>
         </div>
       )}
+      {footer && <footer className={styles.footer}>{footer}</footer>}
     </div>
   );
 }

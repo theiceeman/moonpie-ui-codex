@@ -1,0 +1,65 @@
+{
+  "sourceBuildId": "vBrQevIST_2K_D8s7TkAq",
+  "scope": "Byte-identical previously self-hosted font files; no remote download or glyph modification.",
+  "sourceCss": [
+    "static/chunks/3m5ecl0vtycdh.css",
+    "static/chunks/24jfjqnmcuouw.css"
+  ],
+  "fonts": [
+    {
+      "family": "DynaPuff",
+      "bytes": 37580,
+      "source": "output/previews/vBrQevIST_2K_D8s7TkAq/static/media/b6e5b626dbef0d0e-s.p.2yypufy_l0jqm.woff2",
+      "subset": "latin",
+      "preload": true,
+      "weight": "400 700",
+      "sourceSha256": "175fca6a26f31d5cb47ba4dbd85931f44690f9b473b6ae0f45a190e26bb4c718",
+      "target": "app/fonts/dynapuff-latin.woff2",
+      "targetSha256": "175fca6a26f31d5cb47ba4dbd85931f44690f9b473b6ae0f45a190e26bb4c718"
+    },
+    {
+      "family": "DynaPuff",
+      "bytes": 26988,
+      "source": "output/previews/vBrQevIST_2K_D8s7TkAq/static/media/ede477cce778a6d8-s.0wpfo1zqa8p66.woff2",
+      "subset": "latin-ext",
+      "preload": false,
+      "weight": "400 700",
+      "sourceSha256": "619bfff47cd08c39083c9d3fefe2421c795c5a3d0ea6855dea608c926212aefb",
+      "target": "app/fonts/dynapuff-latin-ext.woff2",
+      "targetSha256": "619bfff47cd08c39083c9d3fefe2421c795c5a3d0ea6855dea608c926212aefb"
+    },
+    {
+      "family": "DynaPuff",
+      "bytes": 2348,
+      "source": "output/previews/vBrQevIST_2K_D8s7TkAq/static/media/d67ecfb0eebac4c2-s.35faaox4y-8h5.woff2",
+      "subset": "cyrillic-ext",
+      "preload": false,
+      "weight": "400 700",
+      "sourceSha256": "2e132f8981326e7b2ed96b36f3c9445b25662864a5fe93cc6351a98a6c2b51e7",
+      "target": "app/fonts/dynapuff-cyrillic-ext.woff2",
+      "targetSha256": "2e132f8981326e7b2ed96b36f3c9445b25662864a5fe93cc6351a98a6c2b51e7"
+    },
+    {
+      "family": "Schibsted Grotesk",
+      "bytes": 46864,
+      "source": "output/previews/vBrQevIST_2K_D8s7TkAq/static/media/31a9145ccb84606d-s.p.3j3x29wbycqkn.woff2",
+      "subset": "latin",
+      "preload": true,
+      "weight": "400 900",
+      "sourceSha256": "e3b56e90510a84ac0ed465b822e112983eaf58e37436bf769681c31f77b1f3a7",
+      "target": "app/fonts/schibsted-grotesk-latin.woff2",
+      "targetSha256": "e3b56e90510a84ac0ed465b822e112983eaf58e37436bf769681c31f77b1f3a7"
+    },
+    {
+      "family": "Schibsted Grotesk",
+      "bytes": 20844,
+      "source": "output/previews/vBrQevIST_2K_D8s7TkAq/static/media/481eac7be1c268b7-s.1shg3f9j2jih-.woff2",
+      "subset": "latin-ext",
+      "preload": false,
+      "weight": "400 900",
+      "sourceSha256": "f5df746dbc2eccec6d22fdaaa2d253cd6915a30ce9f6ba86138bb6151c7254db",
+      "target": "app/fonts/schibsted-grotesk-latin-ext.woff2",
+      "targetSha256": "f5df746dbc2eccec6d22fdaaa2d253cd6915a30ce9f6ba86138bb6151c7254db"
+    }
+  ]
+}

@@ -3,6 +3,7 @@
 import type { ComponentPropsWithoutRef, CSSProperties } from "react";
 import { useEffect, useRef, useState } from "react";
 import { useOptionalAnimationPreferences } from "@/components/layout/animation-preferences";
+import { legacyIpfsImageFallback } from "@/lib/ipfs-image";
 import { cn } from "@/lib/utils";
 import { MoonPieInactiveIcon } from "@/public/icons/moonpie-inactive";
 import styles from "./image-component.module.css";
@@ -51,13 +52,18 @@ function ImageFrame({
   const [state, setState] = useState<"loading" | "loaded" | "failed">(
     hasSource ? "loading" : "failed",
   );
+  const [usingFallback, setUsingFallback] = useState(false);
+  const fallback = imageProps.srcSet ? undefined : legacyIpfsImageFallback(src);
+  const imageSource = usingFallback ? fallback : src;
   const image = useRef<HTMLImageElement>(null);
   const preferences = useOptionalAnimationPreferences();
   useEffect(() => {
     const current = image.current;
-    if (current?.complete)
-      setState(current.naturalWidth > 0 ? "loaded" : "failed");
-  }, []);
+    if (!current?.complete) return;
+    if (current.naturalWidth > 0) setState("loaded");
+    else if (fallback && !usingFallback) setUsingFallback(true);
+    else setState("failed");
+  }, [fallback, usingFallback]);
   const frameStyle = {
     "--media-width": fill ? "100%" : width ? `${width}px` : undefined,
     "--media-height": fill ? "100%" : height ? `${height}px` : undefined,
@@ -88,9 +94,15 @@ function ImageFrame({
           aria-hidden="true"
           className={styles.image}
           height={height}
+          key={imageSource}
           loading={loading ?? (critical ? "eager" : "lazy")}
           onError={(event) => {
             if (event.currentTarget !== image.current) return;
+            if (fallback && !usingFallback) {
+              setState("loading");
+              setUsingFallback(true);
+              return;
+            }
             setState("failed");
             onError?.(event);
           }}
@@ -102,7 +114,7 @@ function ImageFrame({
             onLoad?.(event);
           }}
           ref={image}
-          src={src}
+          src={imageSource}
           width={width}
         />
       ) : null}

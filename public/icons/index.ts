@@ -3,7 +3,6 @@ import {
   ArrowLeft as ArrowLeftIcon,
   LinkRoundAngle as BondedIcon,
   GraphUp as BondingCurveIcon,
-  TransferHorizontal as BridgeIcon,
   Copy as CopyIcon,
   UserCircle as CreatorIcon,
   DoubleAltArrowLeft as DoubleAltArrowLeftIcon,
@@ -21,10 +20,12 @@ import {
   Share as ShareIcon,
   Star as StarFilledIcon,
   Star as StarIcon,
+  TransferHorizontal as SwapIcon,
   VerifiedCheck as VerifiedIcon,
   Global as WebsiteIcon,
   Widget2 as WidgetIcon,
 } from "@solar-icons/react-perf/BoldDuotone";
+import { BridgeIcon } from "./bridge";
 import { MoonPieIcon } from "./moonpie";
 import { MoonPieInactiveIcon } from "./moonpie-inactive";
 import { TelegramIcon, XIcon } from "./social-icons";
@@ -35,7 +36,7 @@ const Icon = {
   BondedIcon,
   BondingCurveIcon,
   BridgeIcon,
-  SwapIcon: BridgeIcon,
+  SwapIcon,
   CopyIcon,
   CreatorIcon,
   DoubleAltArrowLeftIcon,

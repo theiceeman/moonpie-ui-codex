@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname, useSearchParams } from "next/navigation";
 import {
   createContext,
   type ReactNode,
@@ -16,7 +17,8 @@ import {
 } from "@/lib/token-chains";
 import {
   CHAIN_SELECTION_STORAGE_KEY,
-  resolveInitialChainSelection,
+  parseChainSelection,
+  resolveLaunchpadRouteChain,
   serializeChainSelection,
 } from "./chain-selection-storage";
 
@@ -34,16 +36,18 @@ const serverHydrationSnapshot = () => false;
 
 /** Public discovery scope, independent of the connected wallet's network. */
 export function ChainSelectionProvider({ children }: { children: ReactNode }) {
-  const [chain, setChainState] = useState<TokenChainFilter>("all");
+  const pathname = usePathname();
+  const params = useSearchParams();
+  const [selected, setSelected] = useState<TokenChainFilter>("all");
+  const chain = resolveLaunchpadRouteChain(
+    pathname,
+    params.get("chain"),
+    selected,
+  );
   const [hydrated, setHydrated] = useState(false);
   useEffect(() => {
     const apply = (stored: string | null) => {
-      setChainState(
-        resolveInitialChainSelection(
-          stored,
-          new URLSearchParams(window.location.search).get("chain"),
-        ),
-      );
+      setSelected(parseChainSelection(stored) ?? "all");
     };
     try {
       apply(localStorage.getItem(CHAIN_SELECTION_STORAGE_KEY));
@@ -62,7 +66,7 @@ export function ChainSelectionProvider({ children }: { children: ReactNode }) {
 
   const setChain = useCallback((next: TokenChainFilter) => {
     if (tokenChainSelectionFromQuery(next) === undefined) return;
-    setChainState(next);
+    setSelected(next);
     try {
       localStorage.setItem(
         CHAIN_SELECTION_STORAGE_KEY,

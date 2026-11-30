@@ -1,0 +1,28 @@
+/* Match the retained Google self-hosted fallback metrics exactly. The five
+   next/font/local faces provide the original variable-font bytes and ranges. */
+@font-face {
+  font-family: "DynaPuff Fallback";
+  src: local("Arial");
+  ascent-override: 85.02%;
+  descent-override: 20.7%;
+  line-gap-override: 0%;
+  size-adjust: 113.5%;
+}
+
+@font-face {
+  font-family: "Schibsted Grotesk Fallback";
+  src: local("Arial");
+  ascent-override: 93.46%;
+  descent-override: 24.67%;
+  line-gap-override: 0%;
+  size-adjust: 104.49%;
+}
+
+html.moonpie-fonts {
+  --font-title:
+    var(--font-title-latin), var(--font-title-latin-ext),
+    var(--font-title-cyrillic-ext), "DynaPuff Fallback";
+  --font-sans:
+    var(--font-body-latin), var(--font-body-latin-ext),
+    "Schibsted Grotesk Fallback";
+}

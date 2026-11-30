@@ -23,7 +23,7 @@ import {
 } from "@/lib/token-trade-bar";
 import type { TradeDirection } from "@/lib/trade-demo";
 import styles from "./token-detail.module.css";
-import TradeContainer from "./trade-container";
+import TradeContainer, { TradeSettings } from "./trade-container";
 import { TradeWorkspaceProvider, useTradeWorkspace } from "./trade-workspace";
 
 export default function TraderDrawer({ token }: { token: Token }) {
@@ -51,7 +51,14 @@ export default function TraderDrawer({ token }: { token: Token }) {
   const policy = tokenTradeBarPolicy(context, workspace.balanceEvidence);
   return (
     <TradeDrawerSession
-      canSell={policy.canSell}
+      canSell={
+        token.testnet
+          ? Boolean(
+              workspace.realBalances?.token &&
+                Number(workspace.realBalances.token) > 0,
+            )
+          : policy.canSell
+      }
       collapsed={state === "collapsed"}
       connected={policy.connected}
       key={tokenTradeContextKey(context)}
@@ -152,14 +159,17 @@ function TradeDrawerSession({
         }}
       >
         <DrawerHeader className="relative px-6 pr-16 text-left">
-          <DrawerTitle
-            className="font-bold text-2xl text-popover-foreground outline-none"
-            ref={titleRef}
-            tabIndex={-1}
-          >
-            {tr("Trade ")}
-            {token.symbol}
-          </DrawerTitle>
+          <div className="flex items-center justify-between gap-2">
+            <DrawerTitle
+              className="min-w-0 break-words font-bold text-2xl text-popover-foreground outline-none"
+              ref={titleRef}
+              tabIndex={-1}
+            >
+              {tr("Trade ")}
+              {token.symbol}
+            </DrawerTitle>
+            <TradeSettings token={token} />
+          </div>
           <DrawerDescription className="sr-only">
             {tr("Buy or sell ")}
             {token.symbol}.

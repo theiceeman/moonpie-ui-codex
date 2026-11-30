@@ -28,7 +28,7 @@ export default function TokenFavoriteButton({
   return (
     <Tooltip>
       <TooltipTrigger
-        aria-label={`${t(favorite ? "Remove from favorites" : "Add to favorites")}: ${token.name} (${token.symbol})`}
+        aria-label={`${t(favorite ? "Remove from wishlist" : "Add to wishlist")}: ${token.name} (${token.symbol})`}
         aria-pressed={favorite}
         className={`${styles.favorite}${overlay ? ` ${styles.cardFavorite}` : ""}`}
         delay={300}
@@ -48,9 +48,7 @@ export default function TokenFavoriteButton({
           toggleFavorite(identity);
           toast({
             id: `favorite:${identity}`,
-            title: t(
-              favorite ? "Removed from favorites" : "Added to favorites",
-            ),
+            title: t(favorite ? "Removed from wishlist" : "Added to wishlist"),
             description: `${token.name} (${token.symbol})`,
             variant: favorite ? "info" : "success",
           });
@@ -60,7 +58,7 @@ export default function TokenFavoriteButton({
         <Star aria-hidden="true" size={18} />
       </TooltipTrigger>
       <TooltipContent sideOffset={7}>
-        {t(favorite ? "Remove from favorites" : "Add to favorites")}
+        {t(favorite ? "Remove from wishlist" : "Add to wishlist")}
       </TooltipContent>
     </Tooltip>
   );

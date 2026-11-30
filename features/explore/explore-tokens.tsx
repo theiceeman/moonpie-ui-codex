@@ -13,6 +13,8 @@ import {
 import { useSearchParams } from "next/navigation";
 import { useRef } from "react";
 import { useLocale } from "@/components/layout/locale-provider";
+import { Button } from "@/components/ui/button";
+import { LoadingRegion } from "@/components/ui/page-loading";
 import { tabTouchTargetClassName } from "@/components/ui/tab";
 import {
   Tooltip,
@@ -21,6 +23,8 @@ import {
 } from "@/components/ui/tooltip";
 import { useLaunchpadDemo } from "@/features/demo/launchpad-demo-provider";
 import { useMarketDemo } from "@/features/demo/market-demo-provider";
+import { useExecutionMode } from "@/features/execution/launchpad-execution-boundary";
+import { useTestnetMarkets } from "@/features/execution/testnet-market-provider";
 import {
   filterTokensByChain,
   tokenChainKey,
@@ -44,6 +48,8 @@ import { type ExploreRefinements, refineExploreTokens } from "./explore-data";
 import ExploreEmptyState, {
   type ExploreEmptyKind,
 } from "./explore-empty-state";
+import { ExploreResultsSkeleton } from "./explore-loading";
+import HotTokens from "./hot-tokens";
 import MarketCapSort from "./market-cap-sort";
 import { sampleTokenPeriods } from "./token-history-demo";
 import TokenList from "./token-list";
@@ -57,13 +63,15 @@ const tabs = [
   { value: "featured", label: "Featured", icon: Stars },
   { value: "bonded", label: "Bonded", icon: Widget },
   { value: "verified", label: "Verified", icon: VerifiedCheck },
-  { value: "favorites", label: "Favorites", icon: Star },
+  { value: "favorites", label: "Wishlist", icon: Star },
 ] as const;
 
 export default function ExploreTokens() {
   const { t } = useLocale();
+  const executionMode = useExecutionMode();
   const demo = useLaunchpadDemo();
   const market = useMarketDemo();
+  const real = useTestnetMarkets();
   const sectionRef = useRef<HTMLElement>(null);
   const params = useSearchParams();
   const selection = useChainSelection();
@@ -102,7 +110,33 @@ export default function ExploreTokens() {
     transactions: params.get("showTransactions") !== "0",
     volume: params.get("showVolume") !== "0",
   };
-  const records = [...demo.createdTokens, ...market.tokens];
+  const records =
+    executionMode === "testnet"
+      ? real.tokens
+      : executionMode === "demo"
+        ? [...demo.createdTokens, ...market.tokens]
+        : [];
+  const selectedFeeds =
+    chain === "all"
+      ? [real.feeds.assetchain, real.feeds.bnb]
+      : [real.feeds[chain]];
+  const pending =
+    executionMode === "testnet" &&
+    selectedFeeds.some(
+      (feed) => feed.status === "loading" || feed.status === "idle",
+    );
+  const failed =
+    executionMode === "testnet" &&
+    selectedFeeds.some(
+      (feed) =>
+        feed.status === "error" ||
+        (feed.status === "ready" && feed.omitted > 0),
+    );
+  const indexing =
+    executionMode === "testnet" &&
+    selectedFeeds.some(
+      (feed) => feed.status === "ready" && feed.indexStatus !== "ready",
+    );
   const chainRecords = filterTokensByChain(records, chain);
   const results = refineExploreTokens(
     discoverTokens(
@@ -220,10 +254,12 @@ export default function ExploreTokens() {
     });
   }
 
-  return (
+  const resultsSection = (
     <section
+      aria-busy={(pending && !chainRecords.length) || undefined}
       aria-labelledby="explore-title"
       className={styles.explore}
+      data-page-pending={(pending && !chainRecords.length) || undefined}
       ref={sectionRef}
     >
       <h2 className="sr-only" id="explore-title">
@@ -313,9 +349,27 @@ export default function ExploreTokens() {
           </div>
         </div>
         <output aria-live="polite" className="sr-only">
-          {tokens.length} {t("tokens")}
+          {pending
+            ? t("Loading token markets")
+            : indexing && !tokens.length && !failed
+              ? t("Token data is syncing")
+              : executionMode === "demo" ||
+                  (executionMode === "testnet" && (!failed || tokens.length))
+                ? `${tokens.length} ${t("tokens")}`
+                : t("Token data is unavailable")}
         </output>
         <Tabs.Panel className={styles.results} value={filter}>
+          {failed && !pending && (
+            <div
+              aria-live="polite"
+              className="flex items-center justify-between gap-3 py-3 text-muted-foreground text-sm"
+            >
+              <span>{t("Token data is unavailable")}</span>
+              <Button onClick={real.refresh} size="sm" variant="secondary">
+                {t("Retry")}
+              </Button>
+            </div>
+          )}
           {tokens.length ? (
             view === "grid" ? (
               <TokenList
@@ -333,15 +387,47 @@ export default function ExploreTokens() {
                 tokens={tokens}
               />
             )
+          ) : pending ? (
+            <LoadingRegion label="Loading token markets">
+              <ExploreResultsSkeleton table={view === "table"} />
+            </LoadingRegion>
           ) : (
             <ExploreEmptyState
               disconnected={!demo.account}
-              kind={emptyKind}
+              kind={
+                executionMode === "demo" ||
+                (executionMode === "testnet" && !failed)
+                  ? indexing
+                    ? "indexing"
+                    : emptyKind
+                  : "unavailable"
+              }
               onReset={resetEmpty}
             />
           )}
+          {executionMode === "testnet" &&
+            (chain === "all"
+              ? Object.values(real.feeds)
+              : [real.feeds[chain]]
+            ).some((feed) => feed.hasMore) && (
+              <div className="flex justify-center pt-5">
+                <Button
+                  disabled={pending}
+                  onClick={real.loadMore}
+                  variant="secondary"
+                >
+                  {t("Load more")}
+                </Button>
+              </div>
+            )}
         </Tabs.Panel>
       </Tabs.Root>
     </section>
+  );
+  return (
+    <>
+      <HotTokens />
+      {resultsSection}
+    </>
   );
 }

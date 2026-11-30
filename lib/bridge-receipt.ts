@@ -1,3 +1,5 @@
+import { TESTNET_MARKETS } from "./testnet/config.ts";
+
 export type BridgeTransactionReference = {
   network: "assetchain";
   environment: "mainnet" | "testnet";
@@ -24,7 +26,7 @@ export function bridgeReceiptUrl(
     reference.environment === "mainnet"
       ? "https://scan.assetchain.org"
       : reference.environment === "testnet"
-        ? "https://scan-testnet.assetchain.org"
+        ? TESTNET_MARKETS.assetchain.explorer
         : undefined;
   return origin ? `${origin}/tx/${reference.hash}` : undefined;
 }

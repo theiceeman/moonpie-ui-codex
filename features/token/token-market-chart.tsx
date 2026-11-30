@@ -55,6 +55,7 @@ import { useMarketDemo } from "@/features/demo/market-demo-provider";
 import { useWallet } from "@/features/wallet/wallet-provider";
 import { useMediaQuery } from "@/hooks/use-media-query";
 import { accountDisplay } from "@/lib/account-display";
+import { generateWalletAvatar } from "@/lib/generate-avatar";
 import { formatTokenQuantity } from "@/lib/token-amount-format";
 import { TOKEN_CHAINS, tokenChainKey } from "@/lib/token-chains";
 import {
@@ -69,15 +70,19 @@ import {
   tokenPriceHistory,
 } from "@/lib/token-chart-data";
 import {
+  type IndexedTokenChartObservation,
+  indexedTokenChartData,
+  indexedTokenChartValue,
   layoutTokenTradeMarkers,
   mergeTokenChartObservations,
   observedTokenChartData,
+  sparseTestnetAreaPoints,
   type TokenChartTrade,
   type TokenTradeMarkerOverflow,
   tokenObservationBucket,
   tokenObservedTimeLabel,
 } from "@/lib/token-chart-observations";
-import { demoTokenDetails } from "@/lib/token-detail-data";
+import { tokenDetailPresentation } from "@/lib/token-detail-presentation";
 import { formatTokenPrice } from "@/lib/token-price-format";
 import { subscribeChartInspectionExit } from "./token-chart-inspection";
 import {
@@ -89,7 +94,10 @@ import {
   toggleTokenChartShortcut,
 } from "./token-chart-interval-preferences";
 import { TokenChartLoading } from "./token-chart-loading";
+import { useTokenData } from "./token-data-provider";
 import styles from "./token-market-chart.module.css";
+
+const emptyIndexedHistory: readonly IndexedTokenChartObservation[] = [];
 
 const subscribeHydration = () => () => {};
 const hydratedClient = () => true;
@@ -270,7 +278,7 @@ function ChartIntervalControl({
               </Popover.Title>
               <Popover.Description className="sr-only">
                 {tr(
-                  "Select an interval to change the chart. Stars pin up to three favorites.",
+                  "Select an interval to change the chart. Stars pin up to three intervals.",
                 )}
               </Popover.Description>
               <div className={styles.intervalChoices} data-lenis-prevent="">
@@ -319,8 +327,8 @@ function ChartIntervalControl({
                 ))}
               </div>
               <p className={styles.intervalHint}>
-                {shortcuts.length}/{MAX_TOKEN_CHART_SHORTCUTS}
-                {tr(" favorites · Star to pin")}
+                {shortcuts.length}/{MAX_TOKEN_CHART_SHORTCUTS}{" "}
+                {tr("pinned intervals · Star to pin")}
               </p>
             </Popover.Popup>
           </Popover.Positioner>
@@ -345,24 +353,67 @@ export function TokenMarketChart({
   const market = useMarketDemo();
   const demo = useLaunchpadDemo();
   const wallet = useWallet();
+  const real = useTokenData();
   const tokenKey = tokenChainKey(token);
-  const personalTrades = useMemo(
-    () =>
-      wallet.address || !demo.preview || !demo.account
-        ? []
-        : market.personalTrades.filter(
-            (trade) =>
-              trade.tokenKey === tokenKey &&
-              trade.account.toLowerCase() === demo.account?.toLowerCase(),
-          ),
-    [
-      wallet.address,
-      demo.preview,
-      demo.account,
-      market.personalTrades,
-      tokenKey,
-    ],
-  );
+  const isTestnet = Boolean(token.testnet);
+  const detail = real.data;
+  const realHistory =
+    detail?.history.status === "ready"
+      ? detail.history.data
+      : token.testnet?.history?.status === "ready"
+        ? (token.testnet.history.data ?? emptyIndexedHistory)
+        : emptyIndexedHistory;
+  const personalTrades = useMemo<
+    readonly (TokenChartTrade & {
+      indexedPoint?: IndexedTokenChartObservation;
+    })[]
+  >(() => {
+    if (isTestnet) {
+      const account = wallet.address;
+      if (!account || detail?.trades.status !== "ready" || !realHistory.length)
+        return [];
+      const prices = new Map(
+        realHistory.map((point) => [point.createdAt, point]),
+      );
+      const avatarSrc = generateWalletAvatar(account);
+      return detail.trades.data.flatMap((trade) => {
+        const indexedPoint = prices.get(trade.createdAt);
+        if (
+          !indexedPoint ||
+          trade.actorAddress.toLowerCase() !== account.toLowerCase()
+        )
+          return [];
+        return [
+          {
+            id: trade.id,
+            tokenKey,
+            createdAt: trade.createdAt,
+            side: trade.side,
+            priceUsd: indexedPoint.priceUsd,
+            avatarSrc,
+            account,
+            quantity: trade.tokenAmount,
+            indexedPoint,
+          },
+        ];
+      });
+    }
+    if (wallet.address || !demo.preview || !demo.account) return [];
+    return market.personalTrades.filter(
+      (trade) =>
+        trade.tokenKey === tokenKey &&
+        trade.account.toLowerCase() === demo.account?.toLowerCase(),
+    );
+  }, [
+    isTestnet,
+    wallet.address,
+    detail,
+    realHistory,
+    tokenKey,
+    demo.preview,
+    demo.account,
+    market.personalTrades,
+  ]);
   const headingId = useId();
   const mobile = useMediaQuery("(max-width: 767px)");
   const hydrated = useSyncExternalStore(
@@ -388,6 +439,7 @@ export function TokenMarketChart({
   const activeMetric = useRef<"price" | "market-cap">("price");
   const activeUnit = useRef<"usd" | "payment">("usd");
   const activeType = useRef<"area" | "candles">("area");
+  const activeCalendarMonths = useRef(false);
   const rising = useRef(true);
   const redrawPurchases = useRef<() => void>(() => {});
   const purchaseCount = useRef(personalTrades.length);
@@ -401,7 +453,7 @@ export function TokenMarketChart({
     if (controlledMetric === undefined) setLocalMetric(value);
     onMetricChange?.(value);
   };
-  const [priceUnit, setPriceUnit] = useState<"usd" | "payment">("usd");
+  const [preferredPriceUnit, setPriceUnit] = useState<"usd" | "payment">("usd");
   const [chartType, setChartType] = useState<"area" | "candles">("area");
   const [crosshair, setCrosshair] = useState(true);
   const [logarithmic, setLogarithmic] = useState(false);
@@ -413,6 +465,24 @@ export function TokenMarketChart({
     "loading",
   );
   const [hover, setHover] = useState<{ hour: string; value: number }>();
+  const details = tokenDetailPresentation(token);
+  const valuationSupply = detail?.totalSupply;
+  const paymentUsdExact = details?.paymentUsdExact;
+  const paymentSymbol = token.testnet
+    ? (real.data?.paymentSymbol ?? token.testnet.paymentSymbol ?? "")
+    : details
+      ? TOKEN_CHAINS[details.chain].paymentSymbol
+      : "";
+  const paymentAvailable = Boolean(
+    paymentSymbol &&
+      paymentSymbol !== "—" &&
+      (!isTestnet ||
+        realHistory.some(
+          (point) =>
+            indexedTokenChartValue(point, "price", "payment") !== undefined,
+        )),
+  );
+  const priceUnit = paymentAvailable ? preferredPriceUnit : "usd";
   const legacyHistory = useMemo(
     () =>
       metric === "price"
@@ -420,27 +490,51 @@ export function TokenMarketChart({
         : tokenMarketCapHistory(token),
     [metric, priceUnit, token],
   );
-  const details = demoTokenDetails(token);
-  const observations = useMemo(
+  const demoObservations = useMemo(
     () =>
-      mergeTokenChartObservations(
-        market.observations[tokenKey] ?? [],
-        personalTrades,
-        tokenKey,
-        Number(details?.totalSupply ?? 0),
-      ),
-    [market.observations, tokenKey, personalTrades, details?.totalSupply],
+      isTestnet
+        ? []
+        : mergeTokenChartObservations(
+            market.observations[tokenKey] ?? [],
+            personalTrades,
+            tokenKey,
+            Number(details?.totalSupply ?? 0),
+          ),
+    [
+      market.observations,
+      tokenKey,
+      personalTrades,
+      details?.totalSupply,
+      isTestnet,
+    ],
   );
-  const timed = observations.length > 0;
+  const timed = isTestnet || demoObservations.length > 0;
   const observed = useMemo(
     () =>
-      observedTokenChartData(
-        observations,
-        interval,
-        metric,
-        priceUnit === "payment" ? Number(details?.paymentUsdExact ?? 1) : 1,
-      ),
-    [observations, interval, metric, priceUnit, details?.paymentUsdExact],
+      isTestnet
+        ? indexedTokenChartData(
+            realHistory,
+            interval,
+            metric,
+            priceUnit,
+            valuationSupply,
+          )
+        : observedTokenChartData(
+            demoObservations,
+            interval,
+            metric,
+            priceUnit === "payment" ? Number(paymentUsdExact ?? NaN) : 1,
+          ),
+    [
+      isTestnet,
+      realHistory,
+      demoObservations,
+      interval,
+      metric,
+      priceUnit,
+      paymentUsdExact,
+      valuationSupply,
+    ],
   );
   const history = timed ? observed.points : legacyHistory;
   const candles = useMemo(
@@ -450,10 +544,18 @@ export function TokenMarketChart({
         : aggregateTokenChartCandles(history ?? [], interval),
     [timed, observed.candles, history, interval],
   );
+  const sparseArea = useMemo(
+    () =>
+      isTestnet && chartType === "area"
+        ? sparseTestnetAreaPoints(observed)
+        : undefined,
+    [chartType, isTestnet, observed],
+  );
+  const calendarMonths = timed && interval === "1M" && !sparseArea;
   const hasHistory = Boolean(history?.length);
-  const paymentSymbol = details
-    ? TOKEN_CHAINS[details.chain].paymentSymbol
-    : "";
+  const chartDataPending = isTestnet && real.pending.detail;
+  const canUseLogarithmic = !history?.some((point) => point.value <= 0);
+  const useLogarithmicScale = logarithmic && canUseLogarithmic;
   const key = `${tokenChainKey(token)}:${interval}:${metric}:${chartType}:${metric === "price" ? priceUnit : "usd"}`;
   const latest = history?.at(-1);
   const displayedValue = hover?.value ?? latest?.value;
@@ -516,7 +618,7 @@ export function TokenMarketChart({
           height: Math.max(1, host.clientHeight),
           layout: { attributionLogo: true },
           timeScale: {
-            timeVisible: true,
+            timeVisible: !activeCalendarMonths.current,
             secondsVisible: false,
             borderVisible: false,
             lockVisibleTimeRangeOnResize: true,
@@ -525,7 +627,12 @@ export function TokenMarketChart({
             tickMarkFormatter: (time: Time) =>
               typeof time === "number"
                 ? time > 1_000_000_000
-                  ? tokenObservedTimeLabel(time, false, activeLocale.current)
+                  ? tokenObservedTimeLabel(
+                      time,
+                      false,
+                      activeLocale.current,
+                      activeCalendarMonths.current,
+                    )
                   : tokenChartHour(time, activeTranslation.current)
                 : "",
           },
@@ -561,7 +668,12 @@ export function TokenMarketChart({
             timeFormatter: (time: Time) =>
               typeof time === "number"
                 ? time > 1_000_000_000
-                  ? tokenObservedTimeLabel(time, true, activeLocale.current)
+                  ? tokenObservedTimeLabel(
+                      time,
+                      true,
+                      activeLocale.current,
+                      activeCalendarMonths.current,
+                    )
                   : tokenChartTimeLabel(time, activeTranslation.current)
                 : "",
           },
@@ -754,12 +866,13 @@ export function TokenMarketChart({
               hoveredObservation.current = undefined;
               setHover(undefined);
             }
+            const priceScale = chart.priceScale("right");
+            const mode = log
+              ? library.PriceScaleMode.Logarithmic
+              : library.PriceScaleMode.Normal;
+            if (priceScale.options().mode !== mode)
+              priceScale.applyOptions({ mode, autoScale: true });
             chart.applyOptions({
-              rightPriceScale: {
-                mode: log
-                  ? library.PriceScaleMode.Logarithmic
-                  : library.PriceScaleMode.Normal,
-              },
               crosshair: {
                 mode: showCrosshair
                   ? library.CrosshairMode.Normal
@@ -782,6 +895,7 @@ export function TokenMarketChart({
                       event.time,
                       true,
                       activeLocale.current,
+                      activeCalendarMonths.current,
                     )
                   : tokenChartTimeLabel(event.time, activeTranslation.current);
               if (timePill.textContent !== label) {
@@ -817,6 +931,7 @@ export function TokenMarketChart({
                           event.time,
                           false,
                           activeLocale.current,
+                          activeCalendarMonths.current,
                         )
                       : tokenChartHour(event.time, activeTranslation.current),
                   value,
@@ -906,6 +1021,11 @@ export function TokenMarketChart({
     activeMetric.current = metric;
     activeUnit.current = priceUnit;
     activeType.current = chartType;
+    if (activeCalendarMonths.current !== calendarMonths) {
+      activeCalendarMonths.current = calendarMonths;
+      current.chart.timeScale().applyOptions({ timeVisible: !calendarMonths });
+    }
+    const changedContext = current.key !== key;
     rising.current =
       (history?.at(-1)?.value ?? 0) >= (history?.[0]?.value ?? 0);
     current.applyTheme();
@@ -929,6 +1049,7 @@ export function TokenMarketChart({
     current.chart.priceScale("right").applyOptions({
       minimumWidth:
         metric === "price" ? Math.max(88, (axisCharacters + 2) * 7 + 18) : 80,
+      ...(changedContext ? { autoScale: true } : {}),
     });
     current.area.applyOptions({
       priceFormat: { type: "price", precision, minMove: 10 ** -precision },
@@ -938,15 +1059,17 @@ export function TokenMarketChart({
     });
     const points: ChartPoint[] =
       chartType === "area"
-        ? candles.map((point) => ({
-            value: point.close,
+        ? (
+            sparseArea ??
+            candles.map(({ time, close }) => ({ time, value: close }))
+          ).map((point) => ({
+            value: point.value,
             time: point.time as UTCTimestamp,
           }))
         : candles.map((point) => ({
             ...point,
             time: point.time as UTCTimestamp,
           }));
-    const changedContext = current.key !== key;
     if (changedContext) hideCursorRef.current();
     const inspectedTime = hoveredObservation.current;
     const previous = current.points;
@@ -967,7 +1090,10 @@ export function TokenMarketChart({
     if (chartType === "area") {
       current.candles.setData([]);
       current.candles.applyOptions({ visible: false });
-      current.area.applyOptions({ visible: true });
+      current.area.applyOptions({
+        visible: true,
+        pointMarkersVisible: points.length === 1,
+      });
       const data = points as AreaData<Time>[];
       if (incremental) {
         for (const point of data.slice(previous.length - 1))
@@ -1009,6 +1135,7 @@ export function TokenMarketChart({
               Number(inspected.time),
               false,
               activeLocale.current,
+              calendarMonths,
             )
           : tokenChartHour(Number(inspected.time), activeTranslation.current);
       hoveredObservation.current = Number(inspected.time);
@@ -1020,15 +1147,25 @@ export function TokenMarketChart({
     }
     const markerFrame = requestAnimationFrame(() => redrawPurchases.current());
     return () => cancelAnimationFrame(markerFrame);
-  }, [candles, chartType, engine, history, key, metric, priceUnit]);
+  }, [
+    calendarMonths,
+    candles,
+    chartType,
+    engine,
+    history,
+    key,
+    metric,
+    priceUnit,
+    sparseArea,
+  ]);
 
   useEffect(() => {
     const current = runtime.current;
     if (!current || engine !== "ready") return;
-    current.configure(logarithmic, crosshair);
+    current.configure(useLogarithmicScale, crosshair);
     const frame = requestAnimationFrame(() => redrawPurchases.current());
     return () => cancelAnimationFrame(frame);
-  }, [crosshair, engine, logarithmic]);
+  }, [crosshair, engine, useLogarithmicScale]);
 
   useEffect(() => {
     const draw = () => {
@@ -1039,25 +1176,35 @@ export function TokenMarketChart({
       }
       const series = chartType === "area" ? current.area : current.candles;
       const positioned = personalTrades.flatMap((purchase) => {
-        const actualTime = tokenObservationBucket(purchase.createdAt, interval);
+        const actualTime = sparseArea
+          ? Math.floor(purchase.createdAt / 1000)
+          : tokenObservationBucket(purchase.createdAt, interval);
         if (
           actualTime === undefined ||
           !Number.isFinite(purchase.priceUsd) ||
           purchase.priceUsd <= 0
         )
           return [];
-        const time = candles.find((candle) => candle.time === actualTime)?.time;
+        const time = current.points.find(
+          (point) => point.time === actualTime,
+        )?.time;
         if (time === undefined) return [];
         const x = current.chart
           .timeScale()
           .timeToCoordinate(time as UTCTimestamp);
-        const value =
-          metric === "price"
+        const value = purchase.indexedPoint
+          ? indexedTokenChartValue(
+              purchase.indexedPoint,
+              metric,
+              priceUnit,
+              valuationSupply,
+            )
+          : metric === "price"
             ? purchase.priceUsd /
-              (priceUnit === "payment"
-                ? Number(details?.paymentUsdExact ?? 1)
-                : 1)
+              (priceUnit === "payment" ? Number(paymentUsdExact ?? NaN) : 1)
             : purchase.priceUsd * Number(details?.totalSupply ?? 0);
+        if (value === undefined || !Number.isFinite(value) || value < 0)
+          return [];
         const y = series.priceToCoordinate(value);
         const host = hostRef.current;
         return x !== null &&
@@ -1096,15 +1243,16 @@ export function TokenMarketChart({
       redrawPurchases.current = () => {};
     };
   }, [
-    candles,
     chartType,
-    details?.paymentUsdExact,
+    paymentUsdExact,
     details?.totalSupply,
+    valuationSupply,
     history,
     metric,
     priceUnit,
     personalTrades,
     interval,
+    sparseArea,
   ]);
 
   const fit = () => {
@@ -1141,7 +1289,7 @@ export function TokenMarketChart({
   );
 
   const currencyControl =
-    metric === "price" && details ? (
+    metric === "price" && paymentSymbol && paymentSymbol !== "—" ? (
       <SlidingSegment
         className={`${styles.intervals} ${styles.currencyControl}`}
         label={tr("Price currency")}
@@ -1149,7 +1297,11 @@ export function TokenMarketChart({
         optionClassName={styles.interval}
         options={[
           { value: "usd", label: "USD" },
-          { value: "payment", label: paymentSymbol },
+          {
+            value: "payment",
+            label: paymentSymbol,
+            disabled: !paymentAvailable,
+          },
         ]}
         value={priceUnit}
       />
@@ -1163,9 +1315,11 @@ export function TokenMarketChart({
     >
       <p>TradingView Lightweight Charts™. Copyright © 2025 TradingView, Inc.</p>
       <p>
-        {tr(
-          "Demo prices use the model’s fixed one-billion supply. Opening history is an illustrative hourly fixture. Subsequent trades use their actual demo timestamps, including on one-minute and five-minute charts. Candles open at the previous observed close; highs and lows include that open and the prices observed in the current bucket. Empty intervals are not filled. Buy and sell markers represent the selected sample wallet’s confirmed trades in this mounted session. Nearby markers stack; the count opens any earlier trades that cannot fit.",
-        )}
+        {token.testnet
+          ? tr("Market cap uses token price and total supply.")
+          : tr(
+              "Demo prices use the model’s fixed one-billion supply. Opening history is an illustrative hourly fixture. Subsequent trades use their actual demo timestamps, including on one-minute and five-minute charts. Candles open at the previous observed close; highs and lows include that open and the prices observed in the current bucket. Empty intervals are not filled. Buy and sell markers represent the selected sample wallet’s confirmed trades in this mounted session. Nearby markers stack; the count opens any earlier trades that cannot fit.",
+            )}
       </p>
     </InfoModal>
   );
@@ -1184,23 +1338,40 @@ export function TokenMarketChart({
               </span>
               {mobile && <span>· {interval}</span>}
             </p>
-            <output aria-live="off" className={styles.value}>
-              {metric === "price" ? (
-                <TokenPrice
-                  animate={!hover}
-                  currency={priceUnit === "usd" ? "USD" : null}
-                  suffix={priceUnit === "payment" ? paymentSymbol : undefined}
-                  value={displayedValue}
-                />
-              ) : displayedValue === undefined ? (
-                "—"
-              ) : (
-                <AnimatedNumber
-                  disabled={Boolean(hover)}
-                  value={axisMoney.format(displayedValue)}
-                />
-              )}
-            </output>
+            {chartDataPending && displayedValue === undefined ? (
+              <div aria-busy="true" className={styles.value}>
+                <Skeleton className="h-7 w-24 rounded-full" />
+              </div>
+            ) : (
+              <output aria-live="off" className={styles.value}>
+                {metric === "price" ? (
+                  <TokenPrice
+                    animate={!hover}
+                    currency={priceUnit === "usd" ? "USD" : null}
+                    suffix={priceUnit === "payment" ? paymentSymbol : undefined}
+                    value={displayedValue}
+                  />
+                ) : displayedValue === undefined ? (
+                  "—"
+                ) : (
+                  <AnimatedNumber
+                    disabled={Boolean(hover)}
+                    value={axisMoney.format(displayedValue)}
+                  />
+                )}
+              </output>
+            )}
+            {token.testnet && latest && (
+              <time
+                className={styles.legendLabel}
+                dateTime={new Date(latest.time * 1000).toISOString()}
+              >
+                {new Intl.DateTimeFormat(locale, {
+                  dateStyle: "medium",
+                  timeStyle: "short",
+                }).format(new Date(latest.time * 1000))}
+              </time>
+            )}
           </div>
           {!hydrated && <Skeleton className={styles.mobileTriggerLoading} />}
           {mobile ? (
@@ -1268,7 +1439,8 @@ export function TokenMarketChart({
                   </label>
                   <label>
                     <input
-                      checked={logarithmic}
+                      checked={useLogarithmicScale}
+                      disabled={!canUseLogarithmic}
                       onChange={(event) => setLogarithmic(event.target.checked)}
                       type="checkbox"
                     />
@@ -1389,7 +1561,8 @@ export function TokenMarketChart({
                         {tr("Fit chart")}
                       </DropdownMenuItem>
                       <DropdownMenuCheckboxItem
-                        checked={logarithmic}
+                        checked={useLogarithmicScale}
+                        disabled={!canUseLogarithmic}
                         onCheckedChange={setLogarithmic}
                       >
                         {tr("Logarithmic scale")}
@@ -1463,7 +1636,10 @@ export function TokenMarketChart({
                   {accountDisplay(purchase.account).shortAddress} ·{" "}
                   {purchase.side === "buy" ? tr("Bought") : tr("Sold")}{" "}
                   {formatTokenQuantity(purchase.quantity)} {token.symbol}
-                  {tr(" at")} {formatTokenPrice(purchase.priceUsd).full}
+                  {token.testnet
+                    ? ` · ${tr("Price at trade block")} `
+                    : tr(" at")}{" "}
+                  {formatTokenPrice(purchase.priceUsd).full}
                 </TooltipContent>
               </Tooltip>
             ))}
@@ -1503,7 +1679,8 @@ export function TokenMarketChart({
               </Popover.Root>
             ))}
           </div>
-          {hasHistory && engine === "loading" ? (
+          {(chartDataPending && (history?.length ?? 0) < 2) ||
+          (hasHistory && engine === "loading") ? (
             <LoadingRegion
               className={styles.chartLoading}
               critical
@@ -1520,11 +1697,18 @@ export function TokenMarketChart({
                     ? tr("The chart couldn’t load")
                     : tr("Chart unavailable")}
               </p>
+              {token.testnet &&
+              (real.status === "error" ||
+                real.data?.history.status === "unavailable") ? (
+                <Button onClick={real.refresh} size="sm" variant="secondary">
+                  {tr("Try again")}
+                </Button>
+              ) : null}
               {!hasHistory ? (
                 <span>{tr("History isn’t available for this token yet.")}</span>
               ) : null}
             </div>
-          ) : candles.length === 1 ? (
+          ) : candles.length === 1 && !sparseArea ? (
             <div className={styles.singlePoint}>
               {history?.length === 1
                 ? tr("One observation. More history is needed to show a trend.")

@@ -16,7 +16,8 @@ import {
 import type { NavigationItem } from "@/constants/types";
 import { useLaunchpadDemo } from "@/features/demo/launchpad-demo-provider";
 import WalletControl from "@/features/wallet/wallet-control";
-import { creatorHref } from "@/lib/record-identity";
+import { useWallet } from "@/features/wallet/wallet-provider";
+import { accountDisplay } from "@/lib/account-display";
 import Icon from "@/public/icons";
 import { useAnimationPreferences } from "./animation-preferences";
 import styles from "./bottom-nav.module.css";
@@ -36,7 +37,9 @@ const morePaths = new Set([
 export function BottomNav({ items }: { items: NavigationItem[] }) {
   const { t } = useLocale();
   const path = usePathname();
-  const { account } = useLaunchpadDemo();
+  const demo = useLaunchpadDemo();
+  const wallet = useWallet();
+  const account = wallet.address ?? (demo.preview ? demo.account : undefined);
   const { allowed } = useAnimationPreferences();
   const motion = allowed("updates");
   const [moreOpen, setMoreOpen] = useState(false);
@@ -109,7 +112,7 @@ export function BottomNav({ items }: { items: NavigationItem[] }) {
                 more
                   ? undefined
                   : profile && account
-                    ? creatorHref(account)
+                    ? accountDisplay(account).profileHref
                     : item.path
               }
               isActive={active}

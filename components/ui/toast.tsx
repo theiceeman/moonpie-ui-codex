@@ -50,10 +50,17 @@ export function useToast() {
   return { toast, dismiss: close };
 }
 
-function ToastList({ surface }: { surface: ToastSurface }) {
+function ToastList({
+  surface,
+  active,
+}: {
+  surface: ToastSurface;
+  active: boolean;
+}) {
   const { t } = useLocale();
   const animation = useOptionalAnimationPreferences();
   const { toasts } = ToastPrimitive.useToastManager<ToastData>();
+  if (!active) return null;
   return (
     <ToastPrimitive.Portal>
       <ToastPrimitive.Viewport
@@ -135,14 +142,16 @@ function ToastList({ surface }: { surface: ToastSurface }) {
 export function ToastProvider({
   children,
   surface = "default",
+  active = true,
 }: {
   children: ReactNode;
   surface?: ToastSurface;
+  active?: boolean;
 }) {
   return (
     <ToastPrimitive.Provider limit={3} timeout={4000}>
       {children}
-      <ToastList surface={surface} />
+      <ToastList active={active} surface={surface} />
     </ToastPrimitive.Provider>
   );
 }

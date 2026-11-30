@@ -5,6 +5,7 @@ import type { UseFormReturn } from "react-hook-form";
 import { useToast } from "@/components/ui/toast";
 import type { LaunchFormInput } from "@/lib/validations/token-schema";
 import {
+  adoptLaunchDraft,
   captureLaunchDraft,
   clearLaunchDraft,
   isEmptyLaunchDraft,
@@ -27,11 +28,15 @@ export function useLaunchDraft({
   form,
   unitDrafts,
   onError,
+  namespace,
+  draftFrom,
 }: {
   mode: LaunchDraftMode;
   form: DraftForm;
   unitDrafts?: RefObject<LaunchUnitDrafts>;
   onError?: (error: unknown) => void;
+  namespace?: string;
+  draftFrom?: string;
 }) {
   const { toast } = useToast();
   const state = useRef({
@@ -41,6 +46,7 @@ export function useLaunchDraft({
     pending: false,
     skip: false,
     observed: undefined as ReturnType<typeof captureLaunchDraft>,
+    lastSaved: undefined as ReturnType<typeof captureLaunchDraft>,
   });
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const reported = useRef(false);
@@ -73,11 +79,16 @@ export function useLaunchDraft({
       report(new Error("Draft fields exceed local storage bounds."));
       return;
     }
-    void saveLaunchDraft(captured.draft, captured.image).catch(report);
-  }, [form, mode, report, unitDrafts]);
+    current.lastSaved = captured;
+    void saveLaunchDraft(captured.draft, captured.image, namespace).catch(
+      report,
+    );
+  }, [form, mode, namespace, report, unitDrafts]);
   const clearDraft = useCallback(() => {
+    if (state.current.skip) return Promise.resolve();
     clearTimeout(timer.current);
     timer.current = undefined;
+    const expected = state.current.lastSaved ?? state.current.observed;
     state.current.mutation += 1;
     state.current.pending = false;
     state.current.skip = true;
@@ -86,8 +97,10 @@ export function useLaunchDraft({
       form.getValues(),
       unitDrafts?.current,
     );
-    return clearLaunchDraft(mode).catch(report);
-  }, [form, mode, report, unitDrafts]);
+    return expected
+      ? clearLaunchDraft(mode, namespace, expected).catch(report)
+      : Promise.resolve();
+  }, [form, mode, namespace, report, unitDrafts]);
 
   useEffect(() => {
     let alive = true;
@@ -130,10 +143,16 @@ export function useLaunchDraft({
     });
     const restore = async () => {
       let saved: RestoredLaunchDraft | undefined;
+      // The outgoing form flushes synchronously to memory before this effect.
+      // Adopt only that previous scope, never a disconnected draft discovered
+      // after an account, chain, or execution-mode change.
+      const carried = draftFrom
+        ? memoryLaunchDraft(mode, draftFrom)
+        : undefined;
       try {
-        saved = await loadLaunchDraft(mode);
+        saved = carried ?? (await loadLaunchDraft(mode, namespace));
       } catch (error) {
-        saved = memoryLaunchDraft(mode);
+        saved = memoryLaunchDraft(mode, namespace);
         report(error);
       }
       if (!alive) {
@@ -156,7 +175,14 @@ export function useLaunchDraft({
           form.getValues(),
           unitDrafts?.current,
         );
+        state.current.lastSaved = state.current.observed;
         state.current.restoring = false;
+        if (carried && draftFrom && namespace && state.current.observed) {
+          const { draft, image } = state.current.observed;
+          void adoptLaunchDraft(draft, image, draftFrom, namespace).catch(
+            report,
+          );
+        }
       }
       state.current.loaded = true;
       if (state.current.pending) timer.current = setTimeout(flush, 500);
@@ -172,10 +198,13 @@ export function useLaunchDraft({
       unsubscribe();
       document.removeEventListener("visibilitychange", hidden);
       window.removeEventListener("pagehide", flush);
+      // An edit wins over a still-pending restoration. Cache it before the
+      // next account scope mounts, even while IndexedDB is opening.
+      if (state.current.pending) state.current.loaded = true;
       flush();
       clearTimeout(timer.current);
     };
-  }, [flush, form, mode, report, unitDrafts]);
+  }, [draftFrom, flush, form, mode, namespace, report, unitDrafts]);
 
   return { clearDraft };
 }

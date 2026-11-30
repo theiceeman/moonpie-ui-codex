@@ -20,7 +20,13 @@ import {
 import type { Token } from "@/constants/types";
 import { useMarketDemo } from "@/features/demo/market-demo-provider";
 import { useCreatorPresentation } from "@/features/profile/creator-identity";
+import { bridgeAmountFromUnits } from "@/lib/bridge-amount";
+import {
+  formatPaymentAmount,
+  formatTokenQuantity,
+} from "@/lib/token-amount-format";
 import { getTokenChain, TOKEN_CHAINS } from "@/lib/token-chains";
+import { testnetTokenExplorer } from "@/lib/token-detail-presentation";
 import {
   demoTokenTrades,
   demoTradeTransaction,
@@ -33,15 +39,22 @@ import {
 import { observedTradeAge, tradeAgeLabel } from "@/lib/trade-time";
 import { cn } from "@/lib/utils";
 import styles from "./token-community.module.css";
+import { useTokenData } from "./token-data-provider";
 import { TokenListPagination } from "./token-list-pagination";
 import {
   TOKEN_LIST_DEFAULT_PAGE_SIZE,
   type TokenListPageSize,
   tokenListPagination,
 } from "./token-list-pagination-state";
+import { TokenTableLoadingRows } from "./token-loading";
 import typography from "./token-typography.module.css";
 import { TokenWalletSearch, useTokenWalletLabel } from "./token-wallet-search";
 import { tokenWalletMatches } from "./token-wallet-search-state";
+
+type DisplayTrade = Omit<ObservedTokenTrade, "paymentSymbol"> & {
+  paymentSymbol: string;
+  transaction?: { hash: string; label: string; href: string };
+};
 
 const labels = [
   {
@@ -137,6 +150,7 @@ export default function TokenTrades({ token }: { token: Token }) {
     };
   }, []);
   const { activity } = useMarketDemo();
+  const real = useTokenData();
   const [selectedPage, setSelectedPage] = useState(0);
   const [pageSize, setPageSize] = useState<TokenListPageSize>(
     TOKEN_LIST_DEFAULT_PAGE_SIZE,
@@ -144,12 +158,44 @@ export default function TokenTrades({ token }: { token: Token }) {
   const [query, setQuery] = useState("");
   const walletLabel = useTokenWalletLabel();
   const [readingSnapshot, setReadingSnapshot] =
-    useState<readonly ObservedTokenTrade[]>();
-  const trades = useMemo(
-    () => [...tokenTradeHistory(token, activity), ...demoTokenTrades(token)],
-    [token, activity],
+    useState<readonly DisplayTrade[]>();
+  const trades = useMemo<readonly DisplayTrade[]>(
+    () =>
+      token.testnet
+        ? real.data?.trades.status === "ready"
+          ? real.data.trades.data.map((row) => ({
+              id: row.id,
+              side: row.side,
+              actorAddress: row.actorAddress,
+              createdAt: row.createdAt,
+              paymentSymbol: real.data?.paymentSymbol ?? "—",
+              quantityLabel: formatTokenQuantity(row.tokenAmount) ?? "—",
+              paymentLabel: real.data
+                ? (formatPaymentAmount(
+                    bridgeAmountFromUnits(
+                      BigInt(row.paymentRaw),
+                      real.data.paymentDecimals,
+                    ),
+                  ) ?? "—")
+                : "—",
+              transaction: {
+                hash: row.hash,
+                label: `${row.hash.slice(0, 6)}…${row.hash.slice(-4)}`,
+                href: `${testnetTokenExplorer(token)}/tx/${row.hash}`,
+              },
+            }))
+          : []
+        : [...tokenTradeHistory(token, activity), ...demoTokenTrades(token)],
+    [token, activity, real.data],
   );
   const chain = getTokenChain(token);
+  const loading = Boolean(
+    token.testnet && !trades.length && real.pending.detail,
+  );
+  const activityAvailable =
+    !token.testnet ||
+    trades.length > 0 ||
+    real.data?.indexed?.transactionCount === 0;
   const matchingTrades = trades.filter((trade) =>
     tokenWalletMatches(
       query,
@@ -157,7 +203,11 @@ export default function TokenTrades({ token }: { token: Token }) {
       walletLabel(trade.actorAddress),
     ),
   );
-  const paymentSymbol = chain ? TOKEN_CHAINS[chain].paymentSymbol : undefined;
+  const paymentSymbol = token.testnet
+    ? real.data?.paymentSymbol
+    : chain
+      ? TOKEN_CHAINS[chain].paymentSymbol
+      : undefined;
   // Keep an inspected history page still while new trades arrive. Removed
   // records are pruned; returning to the first page resumes the latest feed.
   const activeIds = new Set(trades.map((trade) => trade.id));
@@ -200,9 +250,17 @@ export default function TokenTrades({ token }: { token: Token }) {
     <div>
       <div className={styles.tableToolbar}>
         <span aria-live="polite" className={styles.resultCount}>
-          {matchingTrades.length.toLocaleString("en-US")}{" "}
-          {query.trim() ? t("matching ") : ""}
-          {t("trades")}
+          {loading ? (
+            t("Loading trades…")
+          ) : (
+            <>
+              {token.testnet && !activityAvailable
+                ? "—"
+                : matchingTrades.length.toLocaleString("en-US")}{" "}
+              {query.trim() ? t("matching ") : ""}
+              {t("trades")}
+            </>
+          )}
         </span>
         <TokenWalletSearch
           label={t("Search trades by wallet or trader")}
@@ -210,11 +268,17 @@ export default function TokenTrades({ token }: { token: Token }) {
           value={query}
         />
       </div>
-      <div className={styles.tableViewport}>
+      <div aria-busy={loading || undefined} className={styles.tableViewport}>
         <Table className={styles.table}>
           <caption className="sr-only">
-            {t("Sample and observed trades for ")}
-            {token.symbol}
+            {token.testnet ? (
+              t("Trades for {token}", { token: token.symbol })
+            ) : (
+              <>
+                {t("Sample and observed trades for ")}
+                {token.symbol}
+              </>
+            )}
           </caption>
           <TableHeader>
             {/* className="sticky top-0 z-10 bg-background/90 backdrop-blur-xs" */}
@@ -234,13 +298,17 @@ export default function TokenTrades({ token }: { token: Token }) {
             </TableRow>
           </TableHeader>
           <TableBody>
-            {source.length ? (
+            {loading ? (
+              <TokenTableLoadingRows columns={labels.map(({ key }) => key)} />
+            ) : source.length ? (
               visibleTrades.map((trade) => {
-                const transaction = demoTradeTransaction({
-                  token,
-                  eventId: trade.id,
-                  source: "demo",
-                });
+                const transaction = token.testnet
+                  ? trade.transaction
+                  : demoTradeTransaction({
+                      token,
+                      eventId: trade.id,
+                      source: "demo",
+                    });
                 return (
                   <TableRow key={trade.id}>
                     <TableCell className={typography.body}>
@@ -311,7 +379,9 @@ export default function TokenTrades({ token }: { token: Token }) {
                             render={
                               <a
                                 aria-label={t(
-                                  "View sample transaction {value0} on explorer (opens in a new tab)",
+                                  token.testnet
+                                    ? "View transaction {value0} on explorer (opens in a new tab)"
+                                    : "View sample transaction {value0} on explorer (opens in a new tab)",
                                   { value0: transaction.hash },
                                 )}
                                 href={transaction.href}
@@ -324,7 +394,11 @@ export default function TokenTrades({ token }: { token: Token }) {
                             <ArrowRightUp aria-hidden="true" />
                           </TooltipTrigger>
                           <TooltipContent>
-                            {t("Sample transaction hash · opens explorer")}
+                            {t(
+                              token.testnet
+                                ? "Transaction hash · opens explorer"
+                                : "Sample transaction hash · opens explorer",
+                            )}
                           </TooltipContent>
                         </Tooltip>
                       ) : (
@@ -342,36 +416,42 @@ export default function TokenTrades({ token }: { token: Token }) {
                 >
                   {query.trim()
                     ? t("No trades match this wallet or trader.")
-                    : t(
-                        "No trades yet for {value0}. New sample trades will appear here as the market simulation runs.",
-                        { value0: token.symbol },
-                      )}
+                    : token.testnet
+                      ? !activityAvailable
+                        ? t("Activity is unavailable")
+                        : t("No trades yet.")
+                      : t(
+                          "No trades yet for {value0}. New sample trades will appear here as the market simulation runs.",
+                          { value0: token.symbol },
+                        )}
                 </TableCell>
               </TableRow>
             )}
           </TableBody>
         </Table>
       </div>
-      <TokenListPagination
-        itemLabel="trades"
-        label={t("Trades")}
-        newItems={newTrades}
-        onPageChange={(next) => {
-          if (next === 0) showLatest();
-          else {
-            if (page.page === 0) setReadingSnapshot(matchingTrades);
-            setSelectedPage(next);
-          }
-        }}
-        onPageSizeChange={(size) => {
-          setPageSize(size);
-          showLatest();
-        }}
-        onShowLatest={showLatest}
-        page={page.page}
-        pageSize={pageSize}
-        total={source.length}
-      />
+      <div className={loading ? "invisible" : undefined}>
+        <TokenListPagination
+          itemLabel="trades"
+          label={t("Trades")}
+          newItems={newTrades}
+          onPageChange={(next) => {
+            if (next === 0) showLatest();
+            else {
+              if (page.page === 0) setReadingSnapshot(matchingTrades);
+              setSelectedPage(next);
+            }
+          }}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            showLatest();
+          }}
+          onShowLatest={showLatest}
+          page={page.page}
+          pageSize={pageSize}
+          total={source.length}
+        />
+      </div>
     </div>
   );
 }

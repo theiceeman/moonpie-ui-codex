@@ -6,11 +6,11 @@ import {
   History,
   Magnifer,
 } from "@solar-icons/react-perf/BoldDuotone";
-import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import ImageComponent from "@/components/image-component";
 import Link from "@/components/layout/navigation-link";
 import { AnimatedNumber } from "@/components/ui/animated-number";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogClose,
@@ -20,20 +20,19 @@ import {
 } from "@/components/ui/dialog";
 import { InputSurface } from "@/components/ui/input";
 import { OverlayCloseButton } from "@/components/ui/overlay-close-button";
+import { LoadingRegion } from "@/components/ui/page-loading";
 import type { Token } from "@/constants/types";
 import { useLaunchpadDemo } from "@/features/demo/launchpad-demo-provider";
 import { useMarketDemo } from "@/features/demo/market-demo-provider";
+import { useExecutionMode } from "@/features/execution/launchpad-execution-boundary";
+import { useTestnetMarkets } from "@/features/execution/testnet-market-provider";
 import { useChainSelection } from "@/features/explore/chain-selection-provider";
 import { rankHotTokens } from "@/features/explore/hot-token-ranking";
 import { TokenChainBadge } from "@/features/explore/token-chain-badge";
 import TokenChangeBadge from "@/features/explore/token-change-badge";
 import { CreatorName } from "@/features/profile/creator-identity";
 import { tokenHref } from "@/lib/record-identity";
-import {
-  filterTokensByChain,
-  tokenChainKey,
-  tokenChainSelectionFromQuery,
-} from "@/lib/token-chains";
+import { filterTokensByChain, tokenChainKey } from "@/lib/token-chains";
 import { discoverTokens } from "@/lib/token-discovery";
 import { useLocale } from "./locale-provider";
 import styles from "./token-search.module.css";
@@ -77,9 +76,11 @@ function TokenThumbnail({
 function SearchHotTokens({
   tokens,
   onSelect,
+  emptyLabel = "No hot tokens on this chain yet.",
 }: {
   tokens: Token[];
   onSelect: (token: Token) => void;
+  emptyLabel?: string;
 }) {
   const { t } = useLocale();
   const slots = useStableCarouselSlots(tokens, tokenChainKey);
@@ -115,6 +116,7 @@ function SearchHotTokens({
                 data-carousel-item
                 href={tokenHref(token)}
                 onClick={() => onSelect(token)}
+                prefetch={false}
               >
                 <span className={styles.rank}>#{rank}</span>
                 <TokenThumbnail token={token} />
@@ -153,7 +155,7 @@ function SearchHotTokens({
           </div>
         </div>
       ) : (
-        <p className={styles.empty}>{t("No hot tokens on this chain yet.")}</p>
+        <p className={styles.empty}>{t(emptyLabel)}</p>
       )}
     </section>
   );
@@ -165,6 +167,11 @@ export default function TokenSearch({
   compactOnMobile?: boolean;
 }) {
   const { locale, t } = useLocale();
+  const executionMode = useExecutionMode();
+  const recentStorageKey =
+    executionMode === "demo"
+      ? RECENT_TOKEN_SEARCHES_KEY
+      : `${RECENT_TOKEN_SEARCHES_KEY}:${executionMode}`;
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [recentSearches, setRecentSearches] = useState<RecentTokenSearch[]>([]);
@@ -174,18 +181,41 @@ export default function TokenSearch({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const demo = useLaunchpadDemo();
   const market = useMarketDemo();
+  const real = useTestnetMarkets();
   const selection = useChainSelection();
-  const params = useSearchParams();
-  const chain =
-    tokenChainSelectionFromQuery(params.get("chain")) ?? selection.chain;
+  const chain = selection.chain;
   const scopedTokens = filterTokensByChain(
-    [...demo.createdTokens, ...market.tokens],
+    executionMode === "testnet"
+      ? real.tokens
+      : executionMode === "demo"
+        ? [...demo.createdTokens, ...market.tokens]
+        : [],
     chain,
   );
+  const feeds =
+    chain === "all" ? Object.values(real.feeds) : [real.feeds[chain]];
+  const realPending =
+    executionMode === "testnet" &&
+    feeds.some((feed) => feed.status === "idle" || feed.status === "loading");
+  const realError =
+    executionMode === "testnet" &&
+    feeds.some((feed) => feed.status === "error");
   const hasQuery = query.trim().length > 0;
   const results = hasQuery
     ? discoverTokens(scopedTokens, query, "all", "default")
     : [];
+  if (executionMode === "testnet" && hasQuery) {
+    const address = query.trim().toLowerCase();
+    for (const token of scopedTokens) {
+      if (
+        !results.includes(token) &&
+        [token.contractAddress, token.testnet?.exchangeAddress].some((value) =>
+          value?.toLowerCase().includes(address),
+        )
+      )
+        results.push(token);
+    }
+  }
   const hotTokens = rankHotTokens(scopedTokens);
   const recentTokens = resolveRecentTokenSearches(recentSearches, scopedTokens);
   const marketCap = new Intl.NumberFormat(locale, {
@@ -202,17 +232,17 @@ export default function TokenSearch({
       setRecentSearches(next);
     };
     try {
-      apply(localStorage.getItem(RECENT_TOKEN_SEARCHES_KEY));
+      apply(localStorage.getItem(recentStorageKey));
     } catch {
       /* Storage is optional. */
     }
     const sync = (event: StorageEvent) => {
-      if (event.key === RECENT_TOKEN_SEARCHES_KEY || event.key === null)
+      if (event.key === recentStorageKey || event.key === null)
         apply(event.key === null ? null : event.newValue);
     };
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
-  }, []);
+  }, [recentStorageKey]);
 
   function saveRecents(next: RecentTokenSearch[]) {
     currentRecents.current = next;
@@ -220,10 +250,10 @@ export default function TokenSearch({
     try {
       if (next.length)
         localStorage.setItem(
-          RECENT_TOKEN_SEARCHES_KEY,
+          recentStorageKey,
           serializeRecentTokenSearches(next),
         );
-      else localStorage.removeItem(RECENT_TOKEN_SEARCHES_KEY);
+      else localStorage.removeItem(recentStorageKey);
     } catch {
       /* Keep recent selections usable in this tab when storage is blocked. */
     }
@@ -337,7 +367,34 @@ export default function TokenSearch({
             ) : null}
           </InputSurface>
           <div className={styles.body}>
-            {hasQuery ? (
+            {realPending && (
+              <LoadingRegion
+                className={
+                  scopedTokens.length ? styles.resultCount : styles.empty
+                }
+                label="Loading token markets"
+              >
+                {t("Loading token markets")}
+              </LoadingRegion>
+            )}
+            {realError && (
+              <div className={styles.empty}>
+                <p>{t("Token data is unavailable")}</p>
+                <Button
+                  className="mt-3"
+                  onClick={real.refresh}
+                  size="sm"
+                  variant="secondary"
+                >
+                  {t("Retry")}
+                </Button>
+              </div>
+            )}
+            {executionMode !== "demo" && executionMode !== "testnet" ? (
+              <p className={styles.empty}>{t("Token data is unavailable")}</p>
+            ) : executionMode === "testnet" &&
+              !scopedTokens.length &&
+              (realPending || realError) ? null : hasQuery ? (
               <>
                 <p aria-live="polite" className={styles.resultCount}>
                   {results.length}{" "}
@@ -351,6 +408,7 @@ export default function TokenSearch({
                           className={styles.result}
                           href={tokenHref(token)}
                           onClick={() => selectToken(token)}
+                          prefetch={false}
                         >
                           <TokenThumbnail result token={token} />
                           <span className={styles.resultIdentity}>
@@ -360,17 +418,23 @@ export default function TokenSearch({
                                 {token.symbol}
                               </span>
                             </span>
-                            <span className={styles.creator}>
-                              {t("Created by")}{" "}
-                              <CreatorName address={token.owner} />
-                            </span>
+                            {token.owner && (
+                              <span className={styles.creator}>
+                                {t("Created by")}{" "}
+                                <CreatorName address={token.owner} />
+                              </span>
+                            )}
                           </span>
                           <span className={styles.resultValue}>
                             {t("Market cap")}
                             <strong>
                               <AnimatedNumber
                                 locale={locale}
-                                value={marketCap.format(token.marketCap)}
+                                value={
+                                  Number.isFinite(token.marketCap)
+                                    ? marketCap.format(token.marketCap)
+                                    : "—"
+                                }
                               />
                             </strong>
                           </span>
@@ -379,12 +443,31 @@ export default function TokenSearch({
                     ))}
                   </ul>
                 ) : (
-                  <p className={styles.empty}>{t("No tokens found.")}</p>
+                  <p className={styles.empty}>
+                    {t(
+                      hasQuery
+                        ? realPending
+                          ? "Loading token markets"
+                          : realError
+                            ? "Token data is unavailable"
+                            : "No tokens found."
+                        : "No tokens on this chain yet",
+                    )}
+                  </p>
                 )}
               </>
             ) : (
               <div className={styles.browse}>
                 <SearchHotTokens
+                  emptyLabel={
+                    realPending
+                      ? "Loading token markets"
+                      : realError
+                        ? "Token data is unavailable"
+                        : executionMode === "testnet" && scopedTokens.length
+                          ? "Not enough history"
+                          : "No hot tokens on this chain yet."
+                  }
                   key={chain}
                   onSelect={selectToken}
                   tokens={hotTokens}
@@ -423,6 +506,7 @@ export default function TokenSearch({
                             className={styles.recentLink}
                             href={tokenHref(token)}
                             onClick={() => selectToken(token)}
+                            prefetch={false}
                           >
                             <TokenThumbnail token={token} />
                             <span className={styles.symbol}>

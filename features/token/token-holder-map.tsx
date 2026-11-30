@@ -50,6 +50,7 @@ import { creatorPresentation } from "@/lib/creator-presentation";
 import { profileWalletExplorerHref } from "@/lib/profile-wallet-explorer";
 import { formatTokenQuantity } from "@/lib/token-amount-format";
 import { getTokenChain, tokenChainKey } from "@/lib/token-chains";
+import { testnetTokenExplorer } from "@/lib/token-detail-presentation";
 import {
   type DemoHolderNode,
   getDemoHolderGraph,
@@ -64,6 +65,8 @@ import {
   deriveHolderMapView,
   parseHolderMapShare,
 } from "@/lib/token-holder-map-view";
+import { testnetHolderSnapshot } from "@/lib/token-testnet-data";
+import { useTokenData } from "./token-data-provider";
 import styles from "./token-holder-map.module.css";
 import { TokenHolderRoleAvatar } from "./token-holder-role";
 import {
@@ -415,7 +418,10 @@ function SelectedHolder({
   const identity = useCreatorPresentation(node.address);
   const chain = getTokenChain(token);
   const href =
-    chain && profileWalletExplorerHref({ address: node.address, chain });
+    chain &&
+    (token.testnet
+      ? `${testnetTokenExplorer(token)}/address/${node.address}`
+      : profileWalletExplorerHref({ address: node.address, chain }));
   const { toast } = useToast();
   const connections = links.filter(
     (link) => link.from === node.address || link.to === node.address,
@@ -645,9 +651,13 @@ function HolderMapContent({ token }: { token: Token }) {
   const key = tokenChainKey(token);
   const pool = pools[key];
   const ledger = holderLedgers[key];
+  const real = useTokenData();
   const snapshot = useMemo(
-    () => getDemoHolderGraph(token, pool, ledger),
-    [token, pool, ledger],
+    () =>
+      token.testnet
+        ? testnetHolderSnapshot(real.data)
+        : getDemoHolderGraph(token, pool, ledger),
+    [token, pool, ledger, real.data],
   );
   const evidence = useMemo(
     () => holderTransferLinks(snapshot?.nodes ?? [], snapshot?.transfers ?? []),
@@ -1182,15 +1192,19 @@ function HolderMapContent({ token }: { token: Token }) {
             />
           )}
           <p className={styles.caption}>
-            {tr(
-              "Demo distribution · {known}/{total} wallet addresses · {share} of supply accounted for. Links show supplied seeded and observed demo transfers.",
-              {
-                known: snapshot.coverage.knownWalletCount,
-                total: snapshot.coverage.totalWalletCount,
-                share: percent(snapshot.coverage.knownSupplyPercent),
-              },
-            )}
-            {!snapshot.transferCoverage.complete
+            {token.testnet
+              ? tr(
+                  "Testnet holder balances come from the data service. Transfer connections are unavailable; no wallet relationships are inferred.",
+                )
+              : tr(
+                  "Demo distribution · {known}/{total} wallet addresses · {share} of supply accounted for. Links show supplied seeded and observed demo transfers.",
+                  {
+                    known: snapshot.coverage.knownWalletCount,
+                    total: snapshot.coverage.totalWalletCount,
+                    share: percent(snapshot.coverage.knownSupplyPercent),
+                  },
+                )}
+            {!token.testnet && !snapshot.transferCoverage.complete
               ? tr(
                   " Transfer view retains {value0} of {value1} observed demo transfers.",
                   {

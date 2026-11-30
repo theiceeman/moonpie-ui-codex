@@ -250,6 +250,7 @@ export function FieldFileUpload({
       setPreview(undefined);
       return;
     }
+    setUploadError(undefined);
     const url = URL.createObjectURL(value);
     setPreview(url);
     return () => URL.revokeObjectURL(url);

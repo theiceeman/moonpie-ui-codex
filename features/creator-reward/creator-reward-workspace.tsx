@@ -3,6 +3,7 @@
 import {
   AltArrowDown,
   Gift,
+  Layers,
   Refresh,
 } from "@solar-icons/react-perf/BoldDuotone";
 import { useEffect, useState } from "react";
@@ -21,15 +22,18 @@ import {
   formatRewardAmount,
   type RewardClaimReview,
 } from "@/lib/creator-reward";
+import type { TestnetRewardClaimReview } from "@/lib/testnet/reward-claim";
 import styles from "./creator-reward.module.css";
 import {
   RewardActivityCard,
   RewardBalanceCard,
   RewardInviteCard,
+  TestnetClaimAmounts,
 } from "./creator-reward-account";
 import {
   RewardAccessDialog,
   RewardClaimDialog,
+  TestnetRewardClaimDialog,
 } from "./creator-reward-dialogs";
 import { CreatorRewardLoading } from "./creator-reward-loading";
 import { CreatorRewardPodium } from "./creator-reward-podium";
@@ -37,23 +41,31 @@ import { useCreatorReward } from "./creator-reward-provider";
 import { CreatorRewardTables, RewardEmpty } from "./creator-reward-tables";
 import { RewardClaimDock } from "./reward-claim-dock";
 import { useRewardStickyLayout } from "./use-reward-sticky-layout";
+import { useTestnetRewardClaim } from "./use-testnet-reward-claim";
 
 export function CreatorRewardWorkspace() {
   const { t: tr } = useLocale();
 
   const rewards = useCreatorReward();
+  const claim = useTestnetRewardClaim(rewards.refresh);
   const demo = useLaunchpadDemo();
+  const sessionKey = rewards.walletSessionKey ?? demo.sessionKey;
   const wide = useMediaQuery("(min-width: 1280px)");
   const sticky = useRewardStickyLayout(
-    rewards.loadState !== "loading" && rewards.loadState !== "error",
+    !!rewards.publicLoadState ||
+      (rewards.loadState !== "loading" && rewards.loadState !== "error"),
     wide,
-    `${demo.sessionKey}:${!!rewards.accountData}`,
+    `${sessionKey}:${!!rewards.accountData}`,
   );
   const [panelOpen, setPanelOpen] = useState(false);
   useEffect(() => {
     if (wide) setPanelOpen(false);
   }, [wide]);
   const [review, setReview] = useState<RewardClaimReview>();
+  const [testnetDialog, setTestnetDialog] = useState<{
+    scope: typeof claim.scope;
+    review?: TestnetRewardClaimReview;
+  }>();
   const [activityTab, setActivityTab] = useState("leaderboard");
   const [access, setAccess] = useState<{
     kind: "network" | "verify";
@@ -61,9 +73,20 @@ export function CreatorRewardWorkspace() {
   }>();
   function openAccess(kind: "network" | "verify") {
     setPanelOpen(false);
-    setAccess({ kind, session: demo.sessionKey });
+    setAccess({ kind, session: sessionKey });
   }
   function openClaim() {
+    if (claim.mode === "testnet") {
+      if (claim.canReview || claim.watching) {
+        setPanelOpen(false);
+        claim.clearResult();
+        setTestnetDialog({
+          scope: claim.scope,
+          review: claim.canReview ? claim.review : undefined,
+        });
+      }
+      return;
+    }
     const next = rewards.createClaimReview();
     if (next) {
       setPanelOpen(false);
@@ -77,6 +100,7 @@ export function CreatorRewardWorkspace() {
   const accountPanels = (
     <div className={styles.accountPanels}>
       <RewardBalanceCard
+        claim={claim}
         claimActionRef={wide ? sticky.claimActionRef : undefined}
         onAccess={openAccess}
         onClaim={openClaim}
@@ -87,7 +111,8 @@ export function CreatorRewardWorkspace() {
     </div>
   );
 
-  if (rewards.loadState === "loading") return <CreatorRewardLoading />;
+  if (rewards.loadState === "loading" && !rewards.publicLoadState)
+    return <CreatorRewardLoading />;
   return (
     <main className={styles.workspace} ref={sticky.workspaceRef}>
       <Entrance className={styles.intro}>
@@ -98,9 +123,24 @@ export function CreatorRewardWorkspace() {
 
         <div className={styles.introActions}>
           <span className={styles.network}>
-            <TokenChainIcon chain="assetchain" size={18} />
-            Asset Chain
+            {rewards.publicLoadState ? (
+              <Layers aria-hidden="true" size={18} />
+            ) : (
+              <TokenChainIcon chain="assetchain" size={18} />
+            )}
+            {rewards.publicLoadState ? tr("Programme-wide") : "Asset Chain"}
           </span>
+          {rewards.publicLoadState && (
+            <Button
+              aria-label={tr("Refresh community rankings")}
+              disabled={rewards.publicRefreshing}
+              onClick={rewards.refresh}
+              size="icon-sm"
+              variant="ghost"
+            >
+              <Refresh aria-hidden="true" size={18} />
+            </Button>
+          )}
           <span className={styles.aboutLabel}>{tr("How it works")}</span>
           <InfoModal
             guideHref="https://docs.moonpie.fun/moonpie-referral-campaign"
@@ -123,16 +163,41 @@ export function CreatorRewardWorkspace() {
               )}
             </p>
             <p>
-              {tr("A referral becomes valid after reaching")}{" "}
-              {formatRewardAmount(
-                rewards.settings.min_volume_for_valid_referral,
-              )}{" "}
-              {tr("xRWA in eligible trading volume.")}
+              {rewards.settings ? (
+                rewards.settings.source === "demo" ? (
+                  <>
+                    {tr("A referral becomes valid after reaching")}{" "}
+                    {formatRewardAmount(
+                      rewards.settings.min_volume_for_valid_referral,
+                    )}{" "}
+                    {tr("xRWA in eligible trading volume.")}
+                  </>
+                ) : (
+                  tr(
+                    "A referral becomes valid after reaching {amount} {asset} in eligible trading volume.",
+                    {
+                      amount: formatRewardAmount(
+                        rewards.settings.min_volume_for_valid_referral,
+                      ),
+                      asset: tr(rewards.unit),
+                    },
+                  )
+                )
+              ) : (
+                tr("Claim requirements are currently unavailable.")
+              )}
             </p>
+            {rewards.settings?.source === "testnet" && (
+              <p>
+                {tr(
+                  "Public reward metrics do not identify a token contract. Amounts are shown as reward units.",
+                )}
+              </p>
+            )}
           </InfoModal>
         </div>
       </Entrance>
-      {rewards.loadState === "error" ? (
+      {rewards.loadState === "error" && !rewards.publicLoadState ? (
         <section className={styles.panel}>
           <RewardEmpty
             description={tr("Your balances haven’t changed. Please try again.")}
@@ -141,7 +206,7 @@ export function CreatorRewardWorkspace() {
 
           <Button
             className={styles.retry}
-            onClick={() => rewards.setScenario("ready")}
+            onClick={rewards.refresh}
             variant="outline"
           >
             <Refresh aria-hidden="true" size={16} />
@@ -152,6 +217,7 @@ export function CreatorRewardWorkspace() {
         <>
           {wide && (
             <RewardClaimDock
+              claim={claim}
               onAccess={openAccess}
               onClaim={openClaim}
               visible={sticky.claimPastHeader}
@@ -180,16 +246,23 @@ export function CreatorRewardWorkspace() {
                   >
                     <Gift aria-hidden="true" size={19} />
                     <span>{tr("Rewards & referrals")}</span>
-                    {rewards.accountData && (
+                    {claim.mode === "testnet" && claim.review ? (
                       <strong>
-                        <AnimatedNumber
-                          value={formatRewardAmount(
-                            rewards.accountData.currentClaimableRevenue,
-                          )}
-                        />
-
-                        <small>xRWA</small>
+                        <TestnetClaimAmounts claim={claim} />
                       </strong>
+                    ) : (
+                      claim.mode !== "testnet" &&
+                      rewards.accountData && (
+                        <strong>
+                          <AnimatedNumber
+                            value={formatRewardAmount(
+                              rewards.accountData.currentClaimableRevenue,
+                            )}
+                          />
+
+                          <small>{tr(rewards.unit)}</small>
+                        </strong>
+                      )
                     )}
                     <AltArrowDown aria-hidden="true" size={15} />
                   </Button>
@@ -202,15 +275,25 @@ export function CreatorRewardWorkspace() {
           <div className={styles.pageGrid}>
             <div className={styles.mainColumn}>
               <Entrance delay={0.04}>
-                {rewards.leaderboard.length ? (
+                {rewards.leaderboard.length ||
+                rewards.loadState === "unavailable" ? (
                   <CreatorRewardPodium
                     leaders={rewards.leaderboard.slice(0, 3)}
+                    loading={rewards.publicLoadState === "loading"}
                     onViewLeaderboard={() => setActivityTab("leaderboard")}
                     position={
-                      rewards.loadState === "ready"
-                        ? rewards.accountData?.position
-                        : undefined
+                      rewards.publicLoadState
+                        ? rewards.publicPosition
+                        : rewards.accountData &&
+                            "position" in rewards.accountData
+                          ? rewards.accountData.position
+                          : undefined
                     }
+                    unavailable={
+                      (rewards.publicLoadState ?? rewards.loadState) ===
+                        "unavailable" || rewards.publicLoadState === "error"
+                    }
+                    unit={rewards.unit}
                   />
                 ) : (
                   <section className={styles.panel}>
@@ -253,7 +336,14 @@ export function CreatorRewardWorkspace() {
           review={review}
         />
       )}
-      {access && access.session === demo.sessionKey && (
+      {testnetDialog && claim.scope && testnetDialog.scope === claim.scope && (
+        <TestnetRewardClaimDialog
+          claim={claim}
+          onClose={() => setTestnetDialog(undefined)}
+          review={testnetDialog.review}
+        />
+      )}
+      {access && access.session === sessionKey && (
         <RewardAccessDialog
           key={`${access.session}:${access.kind}`}
           kind={access.kind}

@@ -197,7 +197,7 @@ export default function TokenTable({
               </th>
             ) : null}
             <th scope="col">
-              <span className="sr-only">{t("Favorites")}</span>
+              <span className="sr-only">{t("Wishlist")}</span>
             </th>
             <th scope="col">{t("Verified")}</th>
           </tr>
@@ -206,11 +206,27 @@ export default function TokenTable({
           {tokens.map((token) => {
             const chain = getTokenChain(token);
             const metrics = tokenDemoMetrics(token);
+            const key = tokenChainKey(token);
+            const cap = token.testnet
+              ? token.testnet.valuationUsd
+              : token.marketCap;
+            const ath = token.testnet
+              ? token.testnet.allTimeValuationHighUsd
+              : metrics.athMarketCap;
+            const volume = token.testnet
+              ? token.testnet.volume24hUsd
+              : metrics.volume24h;
+            const transactions = token.testnet
+              ? token.testnet.transactionCount
+              : metrics.transactions;
             return (
               <motion.tr
-                animate={{ opacity: entrances && !ready ? 0 : 1 }}
+                animate={{
+                  opacity: entrances && !ready && !token.testnet ? 0 : 1,
+                }}
+                data-explore-market={token.testnet ? key : undefined}
                 initial={entrances ? { opacity: 0 } : false}
-                key={tokenChainKey(token)}
+                key={key}
                 layout={allowed("updates") ? "position" : false}
                 transition={{
                   duration: entrances ? 0.35 : 0,
@@ -222,6 +238,7 @@ export default function TokenTable({
                     aria-label={`${t("View")} ${token.name} (${token.symbol})`}
                     className={styles.tableToken}
                     href={tokenHref(token)}
+                    prefetch={false}
                   >
                     <span className={styles.tableArtWrap}>
                       <ImageComponent
@@ -252,17 +269,21 @@ export default function TokenTable({
                 </td>
                 {display.creators ? (
                   <td>
-                    <CreatorLink
-                      className={styles.tableCreator}
-                      token={token}
-                    />
+                    {token.owner ? (
+                      <CreatorLink
+                        className={styles.tableCreator}
+                        token={token}
+                      />
+                    ) : (
+                      t("Unavailable")
+                    )}
                   </td>
                 ) : null}
                 <td className={styles.numeric}>
                   <AnimatedTokenValue
                     value={
-                      Number.isFinite(token.marketCap)
-                        ? currency.format(token.marketCap)
+                      cap !== undefined && Number.isFinite(cap)
+                        ? currency.format(cap)
                         : t("Unavailable")
                     }
                   />
@@ -278,11 +299,7 @@ export default function TokenTable({
                 {display.ath ? (
                   <td className={styles.numeric}>
                     <AnimatedTokenValue
-                      value={
-                        metrics.athMarketCap === undefined
-                          ? "—"
-                          : currency.format(metrics.athMarketCap)
-                      }
+                      value={ath === undefined ? "—" : currency.format(ath)}
                     />
                   </td>
                 ) : null}
@@ -295,9 +312,9 @@ export default function TokenTable({
                   <td className={styles.numeric}>
                     <AnimatedTokenValue
                       value={
-                        metrics.transactions === undefined
+                        transactions === undefined
                           ? "—"
-                          : count.format(metrics.transactions)
+                          : count.format(transactions)
                       }
                     />
                   </td>
@@ -306,9 +323,7 @@ export default function TokenTable({
                   <td className={styles.numeric}>
                     <AnimatedTokenValue
                       value={
-                        metrics.volume24h === undefined
-                          ? "—"
-                          : currency.format(metrics.volume24h)
+                        volume === undefined ? "—" : currency.format(volume)
                       }
                     />
                   </td>

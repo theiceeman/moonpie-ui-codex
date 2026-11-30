@@ -30,11 +30,19 @@ import type {
   TradeBalances,
   TradeDirection,
 } from "@/lib/trade-demo";
+import { useTokenBalances } from "./use-token-balances";
 
 type TradeWorkspaceValue = {
+  realBalances?: ReturnType<typeof useTokenBalances>;
   drafts: Record<TradeDirection, string>;
   direction: TradeDirection;
   setDirection: (direction: TradeDirection) => void;
+  tradeLocked: boolean;
+  setTradeLocked: (locked: boolean) => void;
+  slippageBps: number;
+  setSlippageBps: (value: number) => void;
+  tradeRoute: "curve" | "graduated" | "unknown";
+  setTradeRoute: (route: "curve" | "graduated" | "unknown") => void;
   setDraft: (direction: TradeDirection, amount: string) => void;
   balances: TradeBalances;
   position?: TokenPositionSession;
@@ -70,13 +78,36 @@ export function TradeWorkspaceProvider({
 
 function Workspace({ children, token }: { children: ReactNode; token: Token }) {
   const [drafts, setDrafts] = useState({ buy: "", sell: "" });
-  const [direction, setDirection] = useState<TradeDirection>("buy");
+  const [direction, updateDirection] = useState<TradeDirection>("buy");
+  const [tradeLocked, updateTradeLocked] = useState(false);
+  const lock = useRef(false);
+  const setTradeLocked = useCallback((locked: boolean) => {
+    lock.current = locked;
+    updateTradeLocked(locked);
+  }, []);
+  const setDirection = useCallback((next: TradeDirection) => {
+    if (!lock.current) updateDirection(next);
+  }, []);
+  const [slippageBps, updateSlippage] = useState(50);
+  const setSlippageBps = useCallback((value: number) => {
+    if (!lock.current && Number.isInteger(value) && value >= 0 && value <= 5000)
+      updateSlippage(value);
+  }, []);
+  const [tradeRoute, setTradeRoute] = useState<
+    "curve" | "graduated" | "unknown"
+  >("unknown");
   const [focusDirection, setFocusDirection] = useState<TradeDirection>();
   const clearHandoffFocus = useCallback(() => setFocusDirection(undefined), []);
   const draftState = {
     drafts,
     direction,
     setDirection,
+    tradeLocked,
+    setTradeLocked,
+    slippageBps,
+    setSlippageBps,
+    tradeRoute,
+    setTradeRoute,
     setDraft: (nextDirection: TradeDirection, amount: string) =>
       setDrafts((current) => ({ ...current, [nextDirection]: amount })),
     focusDirection,
@@ -97,6 +128,7 @@ function Inventory({
 }: {
   draftState: Omit<
     TradeWorkspaceValue,
+    | "realBalances"
     | "balances"
     | "settle"
     | "position"
@@ -109,6 +141,7 @@ function Inventory({
   const demo = useLaunchpadDemo();
   const market = useMarketDemo();
   const wallet = useWallet();
+  const realBalances = useTokenBalances(token);
   const contextKey = token
     ? tokenTradeContextKey({
         token,
@@ -174,6 +207,7 @@ function Inventory({
   const settle = (quote: DemoTradeQuote) => {
     const position = inventoryRef.current.position;
     if (
+      token?.testnet ||
       !position ||
       inventoryRef.current.resetKey !== resetKey ||
       wallet.address ||
@@ -210,7 +244,13 @@ function Inventory({
     <WorkspaceContext.Provider
       value={{
         ...draftState,
-        balances: inventory.position?.balances ?? { payment: "0", token: "0" },
+        realBalances: token?.testnet ? realBalances : undefined,
+        balances: token?.testnet
+          ? {
+              payment: realBalances.payment ?? "0",
+              token: realBalances.token ?? "0",
+            }
+          : (inventory.position?.balances ?? { payment: "0", token: "0" }),
         position: inventory.position,
         getBalanceEvidence,
         balanceEvidence:

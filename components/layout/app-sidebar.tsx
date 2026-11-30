@@ -1,6 +1,7 @@
 "use client";
 
 import Image from "next/image";
+import { Suspense } from "react";
 import Link from "@/components/layout/navigation-link";
 import {
   Sidebar,
@@ -54,7 +55,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         </div>
       </SidebarHeader>
       <SidebarContent className="px-3 pt-5">
-        <NavMain items={NavigationItems} />
+        <Suspense fallback={<div aria-busy="true" className="h-60" />}>
+          <NavMain items={NavigationItems} />
+        </Suspense>
       </SidebarContent>
       <SidebarFooter className="border-sidebar-border border-t px-3 py-3 group-data-[collapsible=icon]:border-t-0">
         {!isCollapsed && <SidebarPromotion />}

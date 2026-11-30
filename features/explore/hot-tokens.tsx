@@ -10,10 +10,12 @@ import {
 import { useLocale } from "@/components/layout/locale-provider";
 import Link from "@/components/layout/navigation-link";
 import { useGentleCarousel } from "@/components/layout/use-gentle-carousel";
-import { useStableCarouselSlots } from "@/components/layout/use-stable-carousel-slots";
+import { LoadingRegion } from "@/components/ui/page-loading";
 import type { Token } from "@/constants/types";
 import { useLaunchpadDemo } from "@/features/demo/launchpad-demo-provider";
 import { useMarketDemo } from "@/features/demo/market-demo-provider";
+import { useExecutionMode } from "@/features/execution/launchpad-execution-boundary";
+import { useTestnetMarkets } from "@/features/execution/testnet-market-provider";
 import { tokenHref } from "@/lib/record-identity";
 import {
   filterTokensByChain,
@@ -22,6 +24,7 @@ import {
 } from "@/lib/token-chains";
 import AnimatedTokenValue from "./animated-token-value";
 import { useChainSelection } from "./chain-selection-provider";
+import { ExploreHotSkeleton } from "./explore-loading";
 import { rankHotTokens } from "./hot-token-ranking";
 import styles from "./hot-tokens.module.css";
 import { TokenChainBadge } from "./token-chain-badge";
@@ -31,10 +34,6 @@ import TokenSparkline from "./token-sparkline";
 
 function HotCarousel({ records }: { records: Token[] }) {
   const { locale, t } = useLocale();
-  const slots = useStableCarouselSlots(records, tokenChainKey);
-  const ranks = new Map(
-    records.map((token, index) => [tokenChainKey(token), index + 1]),
-  );
   const {
     manual,
     edges,
@@ -60,11 +59,16 @@ function HotCarousel({ records }: { records: Token[] }) {
         className={styles.list}
         ref={copy ? undefined : firstListRef}
       >
-        {slots.map((token) => {
-          const rank = ranks.get(tokenChainKey(token));
-          if (rank === undefined) return null;
-          const marketCap = usd.format(token.marketCap);
-          const volume = tokenDemoMetrics(token).volume24h;
+        {records.map((token, index) => {
+          const rank = index + 1;
+          const cap = token.testnet
+            ? token.testnet.valuationUsd
+            : token.marketCap;
+          const marketCap =
+            cap !== undefined && Number.isFinite(cap) ? usd.format(cap) : "—";
+          const volume = token.testnet
+            ? token.testnet.volume24hUsd
+            : tokenDemoMetrics(token).volume24h;
           const volumeLabel = volume === undefined ? "—" : usd.format(volume);
           return (
             <li
@@ -78,6 +82,7 @@ function HotCarousel({ records }: { records: Token[] }) {
                 data-token-card
                 data-token-link
                 href={tokenHref(token)}
+                prefetch={false}
               >
                 <span className={styles.artwork} data-token-card>
                   <span className={styles.imageSurface}>
@@ -135,46 +140,67 @@ function HotCarousel({ records }: { records: Token[] }) {
         <h2>{t("Hot tokens")}</h2>
         <span>{t("Top 10 · 24h volume")}</span>
       </div>
-      {records.length ? (
-        <div className={carouselEdgeStyles.frame}>
-          <div
-            className={styles.slider}
-            data-manual={manual || undefined}
-            ref={viewportRef}
-            {...focusProps}
-            {...dragProps}
-          >
-            <div className={styles.track} ref={trackRef}>
-              {slides()}
-              <div aria-hidden="true" className={styles.copy} inert>
-                {slides(true)}
-              </div>
+      <div className={carouselEdgeStyles.frame}>
+        <div
+          className={styles.slider}
+          data-manual={manual || undefined}
+          ref={viewportRef}
+          {...focusProps}
+          {...dragProps}
+        >
+          <div className={styles.track} ref={trackRef}>
+            {slides()}
+            <div aria-hidden="true" className={styles.copy} inert>
+              {slides(true)}
             </div>
           </div>
-          <CarouselEdgeControls
-            {...edges}
-            {...controlFocusProps}
-            move={move}
-            nextLabel={t("Next hot tokens")}
-            previousLabel={t("Previous hot tokens")}
-          />
         </div>
-      ) : (
-        <p className={styles.empty}>{t("No hot tokens on this chain yet.")}</p>
-      )}
+        <CarouselEdgeControls
+          {...edges}
+          {...controlFocusProps}
+          move={move}
+          nextLabel={t("Next hot tokens")}
+          previousLabel={t("Previous hot tokens")}
+        />
+      </div>
     </section>
   );
 }
 
 export default function HotTokens() {
+  const executionMode = useExecutionMode();
   const params = useSearchParams();
   const { createdTokens } = useLaunchpadDemo();
   const market = useMarketDemo();
+  const real = useTestnetMarkets();
   const selection = useChainSelection();
   const chain =
     tokenChainSelectionFromQuery(params.get("chain")) ?? selection.chain;
-  const records = rankHotTokens(
-    filterTokensByChain([...createdTokens, ...market.tokens], chain),
+  const tokens = filterTokensByChain(
+    executionMode === "testnet"
+      ? real.tokens
+      : executionMode === "demo"
+        ? [...createdTokens, ...market.tokens]
+        : [],
+    chain,
   );
-  return <HotCarousel key={chain} records={records} />;
+  const records = rankHotTokens(tokens, 10, (token) =>
+    token.testnet
+      ? token.testnet.volume24hUsd
+      : tokenDemoMetrics(token).volume24h,
+  );
+  const feeds =
+    chain === "all" ? Object.values(real.feeds) : [real.feeds[chain]];
+  const pending =
+    executionMode === "testnet" &&
+    feeds.some((feed) => feed.status === "loading" || feed.status === "idle");
+  if (records.length)
+    return <HotCarousel key={`${executionMode}:${chain}`} records={records} />;
+  if (pending)
+    return (
+      <LoadingRegion label="Loading token markets">
+        <ExploreHotSkeleton />
+      </LoadingRegion>
+    );
+  return null;
 }

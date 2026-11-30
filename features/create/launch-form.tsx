@@ -34,7 +34,6 @@ import {
   FieldArea,
   FieldFileUpload,
   FieldInput,
-  FieldNumberInput,
   FieldRadioGroup,
 } from "@/components/ui/field";
 import Form, { useZodForm } from "@/components/ui/form";
@@ -54,8 +53,13 @@ import {
 import type { TokenChain } from "@/constants/types";
 import { useLaunchpadDemo } from "@/features/demo/launchpad-demo-provider";
 import { LaunchpadWalletControl } from "@/features/demo/launchpad-wallet-control";
+import { useLaunchpadExecution } from "@/features/execution/launchpad-execution-provider";
+import { useOptionalTestnetAssets } from "@/features/profile/testnet-assets-provider";
 import { useWallet } from "@/features/wallet/wallet-provider";
-import { formatBridgeBalance } from "@/lib/bridge-amount";
+import {
+  bridgeAmountFromUnits,
+  formatBridgeBalance,
+} from "@/lib/bridge-amount";
 import { launchInitialBuyUnits } from "@/lib/launch-demo";
 import {
   DEMO_LAUNCH_BALANCE,
@@ -67,8 +71,15 @@ import {
   LAUNCH_SAMPLE_IMAGE_PATH,
   sampleLaunchDetails,
 } from "@/lib/launch-sample";
+import { formatTestnetUnits } from "@/lib/testnet/launchpad-rpc";
+import { TESTNET_MARKETS } from "@/lib/testnet/market-api";
+import { formatTestnetAssetUnits } from "@/lib/testnet/wallet-assets";
+import {
+  formatLaunchAmount,
+  formatPaymentAmount,
+  formatTokenQuantity,
+} from "@/lib/token-amount-format";
 import { TOKEN_CHAINS } from "@/lib/token-chains";
-import { formatNumber } from "@/lib/utils";
 import {
   type InitialBuyUnit,
   type LaunchFormInput,
@@ -77,11 +88,20 @@ import {
   tokenIdentitySchema,
 } from "@/lib/validations/token-schema";
 import styles from "./create.module.css";
+import { CreationFee } from "./creation-fee";
 import { launchAllocationQuantity } from "./launch-allocation";
+import { LaunchAmountInput } from "./launch-amount-input";
+import {
+  launchDraftSourceOnConnect,
+  launchExecutionDraftScope,
+  launchExecutionNotice,
+} from "./launch-execution-policy";
 import { LaunchGuide } from "./launch-guide";
+import { launchClipboardImage } from "./launch-image-paste";
 import { LaunchReview } from "./launch-review";
 import { TokenDraftPreview } from "./token-draft-preview";
 import { useLaunchDraft } from "./use-launch-draft";
+import { useTestnetLaunchPurchasePreview } from "./use-testnet-launch-purchase-preview";
 
 const supplyPercentages = [10, 20, 30, 40, 50];
 const socialFields = [
@@ -90,16 +110,57 @@ const socialFields = [
   { key: "website", label: "Website", hint: "https://your-website.com" },
 ] as const;
 
-export default function LaunchForm({
-  mode,
-  active = true,
-  chain = "assetchain",
-}: {
+type LaunchFormProps = {
   mode: "quick" | "structured";
   active?: boolean;
   chain?: TokenChain;
-}) {
+};
+
+export default function LaunchForm(props: LaunchFormProps) {
+  const execution = useLaunchpadExecution();
+  const wallet = useWallet();
+  const scope = {
+    mode: execution.mode,
+    chain: props.chain ?? "assetchain",
+    chainId: wallet.address ? wallet.chainId : undefined,
+    providerId: wallet.address ? wallet.walletId : undefined,
+    account: wallet.address,
+    deployment:
+      execution.mode === "testnet"
+        ? TESTNET_MARKETS[props.chain ?? "assetchain"].factory
+        : execution.context?.deployment,
+  };
+  const namespace = launchExecutionDraftScope(scope);
+  const [transition, setTransition] = useState<{
+    namespace?: string;
+    draftFrom?: string;
+  }>({ namespace });
+  if (transition.namespace !== namespace)
+    setTransition({
+      namespace,
+      draftFrom: launchDraftSourceOnConnect(transition.namespace, scope),
+    });
+  return (
+    <LaunchFormSession
+      {...props}
+      draftFrom={transition.draftFrom}
+      key={namespace ?? "demo"}
+      namespace={namespace}
+    />
+  );
+}
+
+function LaunchFormSession({
+  mode,
+  active = true,
+  chain = "assetchain",
+  namespace,
+  draftFrom,
+}: LaunchFormProps & { namespace?: string; draftFrom?: string }) {
   const { t: tr } = useLocale();
+  const execution = useLaunchpadExecution();
+  const assets = useOptionalTestnetAssets();
+  const simulation = execution.mode === "demo";
   const supplyOptions = supplyPercentages.map((value) => ({
     label: tr("{percentage}% Supply", { percentage: value }),
     value: String(value),
@@ -109,7 +170,8 @@ export default function LaunchForm({
   const demo = useLaunchpadDemo();
   const wallet = useWallet();
   const hasSampleWallet =
-    demo.preview && !wallet.address && Boolean(demo.account);
+    simulation && demo.preview && !wallet.address && Boolean(demo.account);
+  const launchAccount = simulation ? demo.account : wallet.address;
   const [socialOpen, setSocialOpen] = useState(false);
   const [reviewed, setReviewed] = useState<LaunchFormValues | null>(null);
   const [reviewOpen, setReviewOpen] = useState(false);
@@ -120,6 +182,7 @@ export default function LaunchForm({
   const initialBuyDrafts = useRef<Partial<Record<InitialBuyUnit, string>>>({});
   const form = useZodForm({
     schema: launchFormSchema,
+    mode: "onTouched",
     defaultValues: {
       mode,
       name: "",
@@ -135,7 +198,30 @@ export default function LaunchForm({
     mode,
     form,
     unitDrafts: initialBuyDrafts,
+    namespace,
+    draftFrom,
   });
+  useEffect(() => {
+    if (!active || locked || reviewOpen) return;
+    const pasteImage = (event: ClipboardEvent) => {
+      if (event.defaultPrevented) return;
+      const pasted = launchClipboardImage(event.clipboardData);
+      if (pasted.kind === "none") return;
+      event.preventDefault();
+      if (pasted.kind === "invalid") {
+        form.setError("image", { message: pasted.message });
+        return;
+      }
+      form.setValue("image", pasted.file, {
+        shouldDirty: true,
+        shouldTouch: true,
+        shouldValidate: true,
+      });
+      setReviewed(null);
+    };
+    window.addEventListener("paste", pasteImage);
+    return () => window.removeEventListener("paste", pasteImage);
+  }, [active, locked, reviewOpen, form]);
   const {
     sampleFillRequest,
     sampleFillPending,
@@ -144,7 +230,8 @@ export default function LaunchForm({
     sessionKey,
   } = demo;
   useEffect(() => {
-    if (!active || !sampleFillPending || !sampleFillRequest) return;
+    if (!simulation || !active || !sampleFillPending || !sampleFillRequest)
+      return;
     const nonce = sampleFillRequest;
     if (locked) {
       if (consumeSampleFill(nonce)) reportSampleFill(nonce, "blocked");
@@ -188,6 +275,7 @@ export default function LaunchForm({
     return () => controller.abort();
   }, [
     active,
+    simulation,
     locked,
     mode,
     sampleFillRequest,
@@ -214,7 +302,7 @@ export default function LaunchForm({
     image,
   }).success;
   const purchaseDisabled = locked || !identityReady;
-  const purchaseHint = !demo.account
+  const purchaseHint = !launchAccount
     ? "Connect your wallet to continue."
     : !identityReady
       ? "Upload a token image and enter its name and ticker to continue."
@@ -230,7 +318,11 @@ export default function LaunchForm({
     return () => URL.revokeObjectURL(url);
   }, [image]);
   const estimate = useMemo(() => {
-    if (chain !== "assetchain" || (mode === "structured" && !percentage))
+    if (
+      !simulation ||
+      chain !== "assetchain" ||
+      (mode === "structured" && !percentage)
+    )
       return undefined;
     try {
       return estimateDemoLaunch(
@@ -241,17 +333,121 @@ export default function LaunchForm({
     } catch {
       return undefined;
     }
-  }, [chain, mode, liquidityAmount, initialBuyUnit, percentage]);
+  }, [simulation, chain, mode, liquidityAmount, initialBuyUnit, percentage]);
   const insufficient = Boolean(
     hasSampleWallet && estimate && !estimate.affordable,
   );
   const payment = TOKEN_CHAINS[chain];
+  const initialBuyUnits =
+    mode === "quick" ? launchInitialBuyUnits(liquidityAmount) : undefined;
+  const initialBuyAmount =
+    initialBuyUnits === undefined
+      ? "0"
+      : bridgeAmountFromUnits(initialBuyUnits, 18);
+  const allocationSelected =
+    mode === "structured" &&
+    supplyOptions.some((option) => option.value === percentage);
+  const allocationQuantity = launchAllocationQuantity(percentage);
+  const hasPurchase = allocationSelected || initialBuyAmount !== "0";
+  const financialReady = Boolean(launchAccount) && identityReady;
+  const walletOnSelectedChain =
+    wallet.chainId === TESTNET_MARKETS[chain].chainId;
+  const previewAccount =
+    active &&
+    execution.mode === "testnet" &&
+    financialReady &&
+    hasPurchase &&
+    walletOnSelectedChain
+      ? wallet.address
+      : undefined;
+  const teamAllocation = (allocationSelected ? Number(percentage) / 10 : 0) as
+    | 0
+    | 1
+    | 2
+    | 3
+    | 4
+    | 5;
+  const purchaseRequest = useMemo(
+    () =>
+      previewAccount
+        ? {
+            chain,
+            account: previewAccount,
+            initialPurchaseAmount: initialBuyAmount,
+            initialPurchaseUnit: initialBuyUnit,
+            teamAllocation,
+          }
+        : undefined,
+    [chain, initialBuyAmount, initialBuyUnit, previewAccount, teamAllocation],
+  );
+  const purchasePreview = useTestnetLaunchPurchasePreview(
+    purchaseRequest,
+    wallet.provider,
+  );
+  const purchaseQuote =
+    purchasePreview.status === "ready" ? purchasePreview.quote : undefined;
+  const purchaseQuotePending = purchasePreview.status === "loading";
+  const purchaseQuoteError =
+    purchasePreview.status === "error" ? purchasePreview.message : undefined;
+  const liveTokenAmount = purchaseQuote
+    ? formatTokenQuantity(purchaseQuote.tokenAmount)
+    : undefined;
+  const livePurchaseCost = purchaseQuote
+    ? formatPaymentAmount(purchaseQuote.purchaseCost)
+    : undefined;
+  const actualDeployment =
+    execution.mode === "testnet" &&
+    chain === "assetchain" &&
+    execution.deployment.status === "ready"
+      ? execution.deployment.value
+      : undefined;
+  const actualBalance =
+    actualDeployment &&
+    execution.contextKey &&
+    execution.balances.status === "ready" &&
+    execution.balances.key === execution.contextKey &&
+    execution.balances.value?.account.toLowerCase() ===
+      wallet.address?.toLowerCase()
+      ? execution.balances.value
+      : undefined;
+  const observedPayment =
+    !simulation &&
+    assets?.mode === "testnet" &&
+    assets.account === wallet.address?.toLowerCase()
+      ? assets.networks
+          .find((network) => network.chainId === TESTNET_MARKETS[chain].chainId)
+          ?.snapshot?.assets.find(
+            (asset) =>
+              asset.address?.toLowerCase() ===
+                TESTNET_MARKETS[chain].payment.toLowerCase() &&
+              asset.status === "ready",
+          )
+      : undefined;
+  const paymentSymbol = simulation
+    ? payment.paymentSymbol
+    : (observedPayment?.symbol ??
+      purchaseQuote?.paymentSymbol ??
+      actualDeployment?.paymentSymbol ??
+      "—");
+  const paymentIcon = simulation ? payment.paymentIcon : undefined;
+  const balanceText =
+    hasSampleWallet && chain === "assetchain"
+      ? `${formatLaunchAmount(String(DEMO_LAUNCH_BALANCE))} xRWA`
+      : observedPayment?.balanceRaw !== undefined &&
+          observedPayment.decimals !== undefined
+        ? `${formatLaunchAmount(formatTestnetAssetUnits(observedPayment.balanceRaw, observedPayment.decimals) ?? "—")} ${observedPayment.symbol}`
+        : actualBalance
+          ? `${formatLaunchAmount(formatTestnetUnits(actualBalance.paymentRaw, actualBalance.paymentDecimals))} ${actualBalance.paymentSymbol}`
+          : simulation
+            ? "N/A"
+            : "—";
+  const executionNotice = launchExecutionNotice(execution.mode, chain);
   const hasTokenTicker = Boolean(symbol?.trim());
   const tokenUnitLabel = `$${symbol?.trim() || ""}`;
   const amountUnitLabel =
     initialBuyUnit === "token" && hasTokenTicker
       ? tokenUnitLabel
-      : payment.paymentSymbol;
+      : paymentSymbol;
   useLayoutEffect(() => {
     if (
       mode !== "quick" ||
@@ -269,18 +465,26 @@ export default function LaunchForm({
     });
     setReviewed(null);
   }, [form, hasTokenTicker, initialBuyUnit, locked, mode]);
-  const initialBuyUnits =
-    mode === "quick" ? launchInitialBuyUnits(liquidityAmount) : undefined;
-  const allocationSelected =
-    mode === "structured" &&
-    supplyOptions.some((option) => option.value === percentage);
-  const allocationQuantity = launchAllocationQuantity(percentage);
-  const financialReady = Boolean(demo.account) && identityReady;
+  const reviewReady =
+    execution.mode !== "mainnet" &&
+    financialReady &&
+    (mode === "quick" || allocationSelected);
   const visibleEstimate =
     financialReady && hasSampleWallet ? estimate : undefined;
-  const hasPurchase =
-    allocationSelected ||
-    (initialBuyUnits !== undefined && initialBuyUnits > BigInt(0));
+  const receivedSymbol = symbol?.trim() || tr("tokens");
+  const liveReceiveText =
+    liveTokenAmount !== undefined
+      ? `${liveTokenAmount} ${receivedSymbol}`
+      : purchaseQuotePending
+        ? tr("Updating quote…")
+        : purchaseQuoteError
+          ? tr(purchaseQuoteError)
+          : execution.mode === "testnet" &&
+              hasPurchase &&
+              wallet.chainId !== undefined &&
+              !walletOnSelectedChain
+            ? tr("Switch wallet to {value0}", { value0: payment.name })
+            : "—";
   const { errors } = useFormState({ control: form.control });
   const error = (name: FieldPath<LaunchFormInput>) => {
     const message = get(errors, name)?.message;
@@ -290,7 +494,7 @@ export default function LaunchForm({
     if (
       locked ||
       !identityReady ||
-      !demo.account ||
+      !launchAccount ||
       mode !== "quick" ||
       (next !== "payment" && next !== "token") ||
       (next === "token" && !hasTokenTicker) ||
@@ -316,28 +520,43 @@ export default function LaunchForm({
       onChange={() => {
         if (!locked) setReviewed(null);
       }}
-      onSubmit={form.handleSubmit(
-        (values) => {
-          if (
-            values.mode === "quick" &&
-            launchInitialBuyUnits(values.liquidityAmount) === undefined
-          ) {
-            form.setError(
-              "liquidityAmount",
-              { message: "Use up to 18 decimal places." },
-              { shouldFocus: true },
-            );
+      onSubmit={(event) => {
+        if (!active || !reviewReady || locked || reviewed) {
+          event.preventDefault();
+          return;
+        }
+        return form.handleSubmit(
+          (values) => {
+            if (values.mode === "quick") {
+              const units = launchInitialBuyUnits(values.liquidityAmount);
+              if (units === undefined) {
+                form.setError(
+                  "liquidityAmount",
+                  { message: "Use up to 18 decimal places." },
+                  { shouldFocus: true },
+                );
+                setReviewed(null);
+                return;
+              }
+              setReviewed(
+                execution.mode === "testnet"
+                  ? {
+                      ...values,
+                      liquidityAmount: bridgeAmountFromUnits(units, 18),
+                    }
+                  : values,
+              );
+            } else {
+              setReviewed(values);
+            }
+            setReviewOpen(true);
+          },
+          (validationErrors) => {
             setReviewed(null);
-            return;
-          }
-          setReviewed(values);
-          setReviewOpen(true);
-        },
-        (validationErrors) => {
-          setReviewed(null);
-          if (validationErrors.socialLinks) setSocialOpen(true);
-        },
-      )}
+            if (validationErrors.socialLinks) setSocialOpen(true);
+          },
+        )(event);
+      }}
     >
       <fieldset className={styles.fields} disabled={locked}>
         <FormSection
@@ -463,7 +682,9 @@ export default function LaunchForm({
                     </p>
                     <p>
                       {tr(
-                        "Choose between 10% and 50%. Token creation is free. Review the token purchase amount and its transaction fee when a quote is available.",
+                        simulation
+                          ? "Choose between 10% and 50%. Token creation is free. Review the token purchase amount and its transaction fee when a quote is available."
+                          : "Review the token purchase amount and transaction fee when a quote is available.",
                       )}
                     </p>
                   </InfoModal>
@@ -474,7 +695,9 @@ export default function LaunchForm({
                   >
                     <p>
                       {tr(
-                        "Token creation is free. An initial buy is optional.",
+                        simulation
+                          ? "Token creation is free. An initial buy is optional."
+                          : "Leave empty to launch without an initial buy.",
                       )}
                     </p>
                     <p>
@@ -505,7 +728,7 @@ export default function LaunchForm({
                 className={styles.firstBuyBody}
                 inert={purchaseDisabled || undefined}
               >
-                {!demo.account ? (
+                {!launchAccount ? (
                   <div className={styles.purchasePrompt}>
                     <p>
                       {mode === "quick"
@@ -529,115 +752,134 @@ export default function LaunchForm({
                     <legend className="sr-only">
                       {tr("Optional first buy")}
                     </legend>
-                    <FieldNumberInput
-                      {...form.register("liquidityAmount")}
-                      className="pr-44"
-                      currencyControl={
-                        hasTokenTicker ? (
-                          <Select
-                            disabled={purchaseDisabled || !demo.account}
-                            onValueChange={changeInitialBuyUnit}
-                            value={initialBuyUnit}
-                          >
-                            <Tooltip>
-                              <TooltipTrigger
-                                render={
-                                  <SelectTrigger
-                                    aria-label={tr("Amount unit: {value0}", {
-                                      value0: amountUnitLabel,
-                                    })}
-                                    className={styles.amountUnit}
-                                    style="filter"
-                                  />
-                                }
+                    <Controller
+                      control={form.control}
+                      name="liquidityAmount"
+                      render={({ field }) => (
+                        <LaunchAmountInput
+                          className="pr-44"
+                          currencyControl={
+                            hasTokenTicker ? (
+                              <Select
+                                disabled={purchaseDisabled || !launchAccount}
+                                onValueChange={changeInitialBuyUnit}
+                                value={initialBuyUnit}
                               >
-                                {initialBuyUnit === "payment" ? (
-                                  <ImageComponent
-                                    alt=""
-                                    height={20}
-                                    src={payment.paymentIcon}
-                                    width={20}
-                                  />
-                                ) : unitTokenPreview ? (
-                                  <ImageComponent
-                                    alt=""
-                                    height={20}
-                                    src={unitTokenPreview}
-                                    width={20}
-                                  />
-                                ) : (
-                                  <Gallery aria-hidden="true" size={18} />
-                                )}
-                                <span>{amountUnitLabel}</span>
-                              </TooltipTrigger>
-                              <TooltipContent>
-                                {tr("Choose the amount unit")}
-                              </TooltipContent>
-                            </Tooltip>
-                            <SelectPopup
-                              align="end"
-                              alignItemWithTrigger={false}
-                            >
-                              <SelectItem value="payment">
-                                <span className={styles.unitOption}>
-                                  <ImageComponent
-                                    alt=""
-                                    height={20}
-                                    src={payment.paymentIcon}
-                                    width={20}
-                                  />
+                                <Tooltip>
+                                  <TooltipTrigger
+                                    render={
+                                      <SelectTrigger
+                                        aria-label={tr(
+                                          "Amount unit: {value0}",
+                                          {
+                                            value0: amountUnitLabel,
+                                          },
+                                        )}
+                                        className={styles.amountUnit}
+                                        style="filter"
+                                      />
+                                    }
+                                  >
+                                    {initialBuyUnit === "payment" &&
+                                    paymentIcon ? (
+                                      <ImageComponent
+                                        alt=""
+                                        height={20}
+                                        src={paymentIcon}
+                                        width={20}
+                                      />
+                                    ) : initialBuyUnit === "token" &&
+                                      unitTokenPreview ? (
+                                      <ImageComponent
+                                        alt=""
+                                        height={20}
+                                        src={unitTokenPreview}
+                                        width={20}
+                                      />
+                                    ) : (
+                                      <Gallery aria-hidden="true" size={18} />
+                                    )}
+                                    <span>{amountUnitLabel}</span>
+                                  </TooltipTrigger>
+                                  <TooltipContent>
+                                    {tr("Choose the amount unit")}
+                                  </TooltipContent>
+                                </Tooltip>
+                                <SelectPopup
+                                  align="end"
+                                  alignItemWithTrigger={false}
+                                >
+                                  <SelectItem value="payment">
+                                    <span className={styles.unitOption}>
+                                      {paymentIcon ? (
+                                        <ImageComponent
+                                          alt=""
+                                          height={20}
+                                          src={paymentIcon}
+                                          width={20}
+                                        />
+                                      ) : (
+                                        <Gallery aria-hidden="true" size={18} />
+                                      )}
 
-                                  {payment.paymentSymbol}
-                                </span>
-                              </SelectItem>
-                              <SelectItem value="token">
-                                <span className={styles.unitOption}>
-                                  {unitTokenPreview ? (
-                                    <ImageComponent
-                                      alt=""
-                                      height={20}
-                                      src={unitTokenPreview}
-                                      width={20}
-                                    />
-                                  ) : (
-                                    <Gallery aria-hidden="true" size={18} />
-                                  )}
-                                  {tokenUnitLabel}
-                                </span>
-                              </SelectItem>
-                            </SelectPopup>
-                          </Select>
-                        ) : undefined
-                      }
-                      currencyIcon={payment.paymentIcon}
-                      currencyLabel={amountUnitLabel}
-                      error={
-                        error("liquidityAmount") ||
-                        (insufficient && estimate
-                          ? demoLaunchBalanceMessage(estimate, tr)
-                          : undefined)
-                      }
-                      id={`${id}-amount`}
-                      inputMode="decimal"
-                      label={tr("Amount")}
-                      placeholder="0"
-                      type="text"
+                                      {paymentSymbol}
+                                    </span>
+                                  </SelectItem>
+                                  <SelectItem value="token">
+                                    <span className={styles.unitOption}>
+                                      {unitTokenPreview ? (
+                                        <ImageComponent
+                                          alt=""
+                                          height={20}
+                                          src={unitTokenPreview}
+                                          width={20}
+                                        />
+                                      ) : (
+                                        <Gallery aria-hidden="true" size={18} />
+                                      )}
+                                      {tokenUnitLabel}
+                                    </span>
+                                  </SelectItem>
+                                </SelectPopup>
+                              </Select>
+                            ) : undefined
+                          }
+                          currencyIcon={paymentIcon}
+                          currencyLabel={amountUnitLabel}
+                          error={
+                            error("liquidityAmount") ||
+                            (insufficient && estimate
+                              ? demoLaunchBalanceMessage(estimate, tr)
+                              : undefined)
+                          }
+                          id={`${id}-amount`}
+                          inputMode="decimal"
+                          inputRef={field.ref}
+                          label={tr("Amount")}
+                          name={field.name}
+                          onBlur={field.onBlur}
+                          onRawValueChange={field.onChange}
+                          placeholder="0"
+                          value={field.value ?? ""}
+                        />
+                      )}
                     />
 
                     <div className={styles.balanceLine}>
                       <span>
                         {tr("You receive:")}{" "}
-                        {hasSampleWallet && estimate
-                          ? `${formatBridgeBalance(estimate.tokenAmount)} ${symbol?.trim() || tr("tokens")}`
-                          : chain === "bnb"
-                            ? "N/A"
-                            : "—"}
+                        <output aria-busy={purchaseQuotePending || undefined}>
+                          {simulation
+                            ? hasSampleWallet && estimate
+                              ? `${formatBridgeBalance(estimate.tokenAmount)} ${receivedSymbol}`
+                              : chain === "bnb"
+                                ? "N/A"
+                                : "—"
+                            : liveReceiveText}
+                        </output>
                       </span>
                       <span>
-                        {tr("Balance:")}{" "}
-                        {chain === "assetchain" && hasSampleWallet
-                          ? `${formatNumber(DEMO_LAUNCH_BALANCE, { maximumFractionDigits: 4 })} xRWA`
-                          : "N/A"}
+                        {tr("Balance:")} {balanceText}
                       </span>
                     </div>
                   </fieldset>
@@ -685,11 +927,7 @@ export default function LaunchForm({
                         )}
                         <div className={styles.balanceLine}>
                           <span>{tr("Balance")}</span>
-                          <span>
-                            {chain === "assetchain" && hasSampleWallet
-                              ? `${formatNumber(DEMO_LAUNCH_BALANCE, { maximumFractionDigits: 4 })} xRWA`
-                              : "N/A"}
-                          </span>
+                          <span>{balanceText}</span>
                         </div>
                         {insufficient && estimate && (
                           <p
@@ -733,9 +971,13 @@ export default function LaunchForm({
               triggerLabel={tr("About launch costs")}
             >
               <p>
-                {tr(
-                  "Token creation is free. Buying tokens, including a team allocation, has a purchase amount and a transaction fee.",
-                )}
+                {simulation
+                  ? tr(
+                      "Token creation is free. Buying tokens, including a team allocation, has a purchase amount and a transaction fee.",
+                    )
+                  : tr(
+                      "Review your token details before continuing. Your wallet confirms the next step.",
+                    )}
               </p>
               <p>
                 {tr(
@@ -747,7 +989,12 @@ export default function LaunchForm({
           <dl>
             <div>
               <dt>{tr("Blockchain")}</dt>
-              <dd>{TOKEN_CHAINS[chain].name}</dd>
+              <dd>
+                {TOKEN_CHAINS[chain].name}
+                {!simulation
+                  ? ` ${tr(execution.mode === "testnet" ? "Testnet" : "Mainnet")}`
+                  : ""}
+              </dd>
             </div>
             <div>
               <dt>{tr("Launch type")}</dt>
@@ -759,45 +1006,51 @@ export default function LaunchForm({
             </div>
             <div>
               <dt>{tr("Payment asset")}</dt>
-              <dd>{payment.paymentSymbol}</dd>
+              <dd>{paymentSymbol}</dd>
             </div>
             <div>
               <dt>{tr("Creation fee")}</dt>
               <dd>
-                <span className="inline-flex rounded-full bg-(--success)/12 px-2 py-0.5 font-medium text-(--success-text) text-xs">
-                  {tr("Free")}
-                </span>
+                <CreationFee
+                  amount={execution.mode === "mainnet" ? undefined : 0}
+                  symbol={paymentSymbol}
+                />
               </dd>
             </div>
             <div>
               <dt>{tr("Token supply")}</dt>
-              <dd>{formatBridgeBalance(DEMO_LAUNCH_SUPPLY)}</dd>
+              <dd>
+                {simulation ? formatBridgeBalance(DEMO_LAUNCH_SUPPLY) : "—"}
+              </dd>
             </div>
-            {financialReady && allocationSelected && allocationQuantity && (
-              <>
-                <div>
-                  <dt>{tr("Team allocation")}</dt>
-                  <dd>{percentage}%</dd>
-                </div>
-                <div>
-                  <dt>{tr("Tokens received")}</dt>
-                  <dd>
-                    {formatBridgeBalance(allocationQuantity)}{" "}
-                    {symbol?.trim() ? `$${symbol.trim()}` : tr("tokens")}
-                  </dd>
-                </div>
-              </>
-            )}
+            {financialReady &&
+              allocationSelected &&
+              (allocationQuantity || !simulation) && (
+                <>
+                  <div>
+                    <dt>{tr("Team allocation")}</dt>
+                    <dd>{percentage}%</dd>
+                  </div>
+                  <div>
+                    <dt>{tr("Tokens received")}</dt>
+                    <dd>
+                      {simulation && allocationQuantity
+                        ? `${formatBridgeBalance(allocationQuantity)} ${hasTokenTicker ? tokenUnitLabel : receivedSymbol}`
+                        : liveReceiveText}
+                    </dd>
+                  </div>
+                </>
+              )}
             {financialReady && hasPurchase && mode === "quick" && (
               <div>
                 <dt>{tr("Initial buy")}</dt>
                 <dd>
-                  {liquidityAmount?.trim()} {amountUnitLabel}
+                  {formatBridgeBalance(initialBuyAmount)} {amountUnitLabel}
                 </dd>
               </div>
             )}
           </dl>
-          {visibleEstimate && (
+          {(visibleEstimate || !simulation) && (
             <dl className={styles.costDetails}>
               {hasPurchase &&
                 (mode === "structured" || initialBuyUnit === "token") && (
@@ -808,8 +1061,10 @@ export default function LaunchForm({
                         : tr("Purchase cost")}
                     </dt>
                     <dd>
-                      {formatBridgeBalance(visibleEstimate.purchaseCost)}{" "}
-                      {visibleEstimate.paymentSymbol}
+                      {visibleEstimate
+                        ? formatBridgeBalance(visibleEstimate.purchaseCost)
+                        : (livePurchaseCost ?? "—")}{" "}
+                      {paymentSymbol}
                     </dd>
                   </div>
                 )}
@@ -817,16 +1072,20 @@ export default function LaunchForm({
                 <div>
                   <dt>{tr("Transaction fee")}</dt>
                   <dd>
-                    {formatBridgeBalance(visibleEstimate.transactionFee)}{" "}
-                    {visibleEstimate.paymentSymbol}
+                    {visibleEstimate
+                      ? formatBridgeBalance(visibleEstimate.transactionFee)
+                      : "—"}{" "}
+                    {paymentSymbol}
                   </dd>
                 </div>
               )}
               <div className={styles.summaryTotal}>
                 <dt>{tr("Estimated total")}</dt>
                 <dd>
-                  {formatBridgeBalance(visibleEstimate.totalCost)}{" "}
-                  {visibleEstimate.paymentSymbol}
+                  {visibleEstimate
+                    ? formatBridgeBalance(visibleEstimate.totalCost)
+                    : "—"}{" "}
+                  {paymentSymbol}
                 </dd>
               </div>
             </dl>
@@ -836,15 +1095,19 @@ export default function LaunchForm({
               "Review your token details before continuing. Your wallet confirms the next step.",
             )}
           </p>
-          {!demo.account && (
+          {executionNotice && (
+            <output className={`${styles.summaryFoot} block`}>
+              {tr(executionNotice)}
+            </output>
+          )}
+          {!launchAccount ? (
             <div className={styles.wallet}>
               <LaunchpadWalletControl
                 buttonClassName="w-full justify-center text-[13px]"
                 disconnectedLabel={tr("Connect wallet")}
               />
             </div>
-          )}
-          {(demo.account || reviewed) && (
+          ) : reviewed || reviewReady ? (
             <Button
               className={styles.reviewButton}
               disabled={locked && reviewOpen}
@@ -856,7 +1119,7 @@ export default function LaunchForm({
               {reviewed ? tr("Resume launch") : tr("Review token")}{" "}
               <ArrowRight aria-hidden="true" size={16} />
             </Button>
-          )}
+          ) : null}
         </AutoHeight>
         <LaunchGuide mode={mode} />
       </aside>

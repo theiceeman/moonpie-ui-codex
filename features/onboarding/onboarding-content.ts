@@ -3,7 +3,7 @@ export const productUpdates = [
     id: "explore",
     title: "A fresh look. More room to explore.",
     description:
-      "Discover tokens with clearer cards, useful filters and a choice of grid or table views. Your favorites stay close.",
+      "Discover tokens with clearer cards, useful filters and a choice of grid or table views. Your wishlist stays close.",
     screenshotAlt: "The refreshed MoonPie Explore page",
   },
   {

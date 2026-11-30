@@ -11,6 +11,8 @@ export type ProfileStats = Readonly<{
   chain: TokenChainFilter;
   /** This wallet's lifetime trading notional, not referrals' volume or holdings. */
   totalTradedVolumeUsd?: string;
+  /** Verified notional within the observed rolling window. */
+  tradedVolume24hUsd?: string;
   /** Account-wide attribution count, independent of the selected chain. */
   referredUsers?: number;
 }>;

@@ -21,10 +21,16 @@ export function CreatorRewardPodium({
   leaders,
   position,
   onViewLeaderboard,
+  unavailable = false,
+  loading = false,
+  unit = "xRWA",
 }: {
   leaders: readonly LeaderboardRow[];
   position?: LeaderboardRow;
   onViewLeaderboard: () => void;
+  unavailable?: boolean;
+  loading?: boolean;
+  unit?: "xRWA" | "Reward units";
 }) {
   const { t: tr } = useLocale();
 
@@ -36,12 +42,20 @@ export function CreatorRewardPodium({
       <header className={styles.heading}>
         <div>
           <h2 id={headingId}>{tr("Community leaders")}</h2>
-          <p>{tr("The crew leading the way.")}</p>
+          <p>
+            {tr(
+              loading
+                ? "Loading community rankings…"
+                : unavailable
+                  ? "Community rankings are currently unavailable."
+                  : "The crew leading the way.",
+            )}
+          </p>
         </div>
         <span className={styles.period}>{tr("All-time")}</span>
       </header>
 
-      <div className={styles.stage}>
+      <div aria-busy={loading} className={styles.stage}>
         <div aria-hidden="true" className={styles.halo} />
         <CreatorPodiumArt
           className={`${styles.art} ${topThree.length === 1 ? styles.oneLeader : topThree.length === 2 ? styles.twoLeaders : ""}`}
@@ -87,7 +101,7 @@ export function CreatorRewardPodium({
                       value={formatRewardAmount(leader.allTimeReferralRevenue)}
                     />
 
-                    <span>xRWA</span>
+                    <span>{tr(unit)}</span>
                   </p>
                   <span className={styles.metric}>
                     {tr("Referral revenue")}
@@ -116,7 +130,7 @@ export function CreatorRewardPodium({
               <AnimatedNumber
                 value={formatRewardAmount(position.allTimeReferralRevenue)}
               />{" "}
-              xRWA <span>{tr("referral revenue")}</span>
+              {tr(unit)} <span>{tr("referral revenue")}</span>
             </span>
           </div>
           <Link href="#leaderboard" onClick={onViewLeaderboard}>

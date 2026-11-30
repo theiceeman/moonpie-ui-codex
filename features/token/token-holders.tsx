@@ -18,8 +18,11 @@ import { useCreatorPresentation } from "@/features/profile/creator-identity";
 import { profileWalletExplorerHref } from "@/lib/profile-wallet-explorer";
 import { formatTokenQuantity } from "@/lib/token-amount-format";
 import { getTokenChain, tokenChainKey } from "@/lib/token-chains";
+import { testnetTokenExplorer } from "@/lib/token-detail-presentation";
 import { demoTokenHolders } from "@/lib/token-discussion-demo";
+import { testnetHolderSnapshot } from "@/lib/token-testnet-data";
 import styles from "./token-community.module.css";
+import { useTokenData } from "./token-data-provider";
 import { TokenHolderMap } from "./token-holder-map";
 import {
   TokenHolderRoleAvatar,
@@ -31,6 +34,7 @@ import {
   type TokenListPageSize,
   tokenListPagination,
 } from "./token-list-pagination-state";
+import { TokenTableLoadingRows } from "./token-loading";
 import { TokenWalletSearch, useTokenWalletLabel } from "./token-wallet-search";
 import { tokenWalletMatches } from "./token-wallet-search-state";
 
@@ -91,10 +95,32 @@ export default function TokenHolders({ token }: { token: Token }) {
   const { pools, holderLedgers } = useMarketDemo();
   const pool = pools[tokenChainKey(token)];
   const ledger = holderLedgers[tokenChainKey(token)];
-  const data = useMemo(
-    () => demoTokenHolders(token, pool, ledger),
-    [token, pool, ledger],
-  );
+  const real = useTokenData();
+  const data = useMemo(() => {
+    if (!token.testnet) return demoTokenHolders(token, pool, ledger);
+    const snapshot = testnetHolderSnapshot(real.data);
+    if (!snapshot) return;
+    return {
+      shownPercent: snapshot.coverage.knownSupplyPercent,
+      totalHolders: snapshot.nodes.length,
+      rows: snapshot.nodes.map((row) => ({
+        ...row,
+        kind:
+          row.role === "curve"
+            ? ("curve" as const)
+            : row.creator
+              ? ("dev" as const)
+              : undefined,
+        role:
+          row.role === "curve"
+            ? "Bonding curve"
+            : row.creator
+              ? "Dev wallet"
+              : undefined,
+      })),
+    };
+  }, [token, pool, ledger, real.data]);
+  const loading = Boolean(token.testnet && !data && real.pending.detail);
   const { toast } = useToast();
   const [selectedPage, setSelectedPage] = useState(0);
   const [pageSize, setPageSize] = useState<TokenListPageSize>(
@@ -137,27 +163,18 @@ export default function TokenHolders({ token }: { token: Token }) {
     />
   );
 
-  if (!data?.rows.length)
-    return (
-      <div>
-        <div className={styles.empty}>
-          <strong>{tr("No holder distribution yet")}</strong>
-          {data
-            ? tr(
-                "A distribution will appear as this sample token receives trades.",
-              )
-            : tr("Holder data for this token is not connected yet.")}
-        </div>
-        {data && pagination}
-      </div>
-    );
-
   return (
     <div>
       <div className={styles.tableToolbar}>
         <span aria-live="polite" className={styles.resultCount}>
-          {data.totalHolders.toLocaleString("en-US")}
-          {tr(" holders")}
+          {loading ? (
+            tr("Loading holders…")
+          ) : (
+            <>
+              {data ? data.totalHolders.toLocaleString("en-US") : "—"}
+              {tr(" holders")}
+            </>
+          )}
         </span>
         <TokenWalletSearch
           label={tr("Search holders by wallet or trader")}
@@ -170,10 +187,10 @@ export default function TokenHolders({ token }: { token: Token }) {
 
         <TokenHolderMap token={token} />
       </div>
-      <div className={styles.tableViewport}>
+      <div aria-busy={loading || undefined} className={styles.tableViewport}>
         <table className={styles.table}>
           <caption className="sr-only">
-            {tr("Sample ")}
+            {token.testnet ? "" : tr("Sample ")}
             {token.symbol}
             {tr(" holder distribution")}
           </caption>
@@ -191,13 +208,23 @@ export default function TokenHolders({ token }: { token: Token }) {
             </tr>
           </thead>
           <tbody>
+            {loading && (
+              <TokenTableLoadingRows
+                columns={["rank", "holder", "share", "holding", "actions"]}
+              />
+            )}
             {visibleRows.map((row) => {
-              const href =
-                chain &&
-                profileWalletExplorerHref({ address: row.address, chain });
+              const href = token.testnet
+                ? `${testnetTokenExplorer(token)}/address/${row.address}`
+                : chain &&
+                  profileWalletExplorerHref({ address: row.address, chain });
               return (
                 <tr key={row.address}>
-                  <td>{data.rows.indexOf(row) + 1}</td>
+                  <td>
+                    {(data?.rows.findIndex(
+                      (item) => item.address === row.address,
+                    ) ?? 0) + 1}
+                  </td>
                   <td>
                     <Holder
                       address={row.address}
@@ -268,25 +295,37 @@ export default function TokenHolders({ token }: { token: Token }) {
                 </tr>
               );
             })}
-            {!visibleRows.length && (
+            {!loading && !visibleRows.length && (
               <tr>
                 <td className={styles.empty} colSpan={5}>
-                  {tr("No holders match this wallet or trader.")}
+                  {!data
+                    ? tr("Holder data for this token is not connected yet.")
+                    : query.trim()
+                      ? tr("No holders match this wallet or trader.")
+                      : tr("No holder distribution yet")}
                 </td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
-      {pagination}
-      <p className={styles.footnote}>
+      <div className={loading ? "invisible" : undefined}>{pagination}</div>
+      <p className={loading ? `${styles.footnote} invisible` : styles.footnote}>
         <AnimatedNumber
-          value={data.shownPercent.toLocaleString("en-US", {
-            maximumFractionDigits: 2,
-          })}
+          value={
+            data
+              ? data.shownPercent.toLocaleString("en-US", {
+                  maximumFractionDigits: 2,
+                })
+              : "—"
+          }
         />
 
-        {tr("% of the 1B token supply represented in this distribution.")}
+        {tr(
+          token.testnet
+            ? "% of token supply represented in the available distribution."
+            : "% of the 1B token supply represented in this distribution.",
+        )}
       </p>
     </div>
   );

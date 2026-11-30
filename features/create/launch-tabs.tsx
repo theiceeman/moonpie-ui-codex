@@ -57,23 +57,19 @@ export function LaunchTabs() {
         ? globalChain
         : "assetchain";
   useEffect(() => {
-    if (hydrated && query && query !== "all") setChain(query);
-  }, [query, hydrated, setChain]);
-  useEffect(() => {
     if (!hydrated || (query && query !== "all")) return;
     const current = new URLSearchParams(window.location.search);
     const currentQuery = tokenChainSelectionFromQuery(current.get("chain"));
     // Native history may already contain a radio selection before params rerender.
     if (currentQuery && currentQuery !== "all") return;
     const specificChain = globalChain === "all" ? "assetchain" : globalChain;
-    if (globalChain === "all") setChain(specificChain);
     current.set("chain", specificChain);
     window.history.replaceState(
       null,
       "",
       `${window.location.pathname}?${current}${window.location.hash}`,
     );
-  }, [query, globalChain, hydrated, setChain]);
+  }, [query, globalChain, hydrated]);
   const selectChain = (value: TokenChain) => {
     setChain(value);
     const next = new URLSearchParams(window.location.search);

@@ -6,21 +6,27 @@ import { useLocale } from "@/components/layout/locale-provider";
 import { AnimatedNumber } from "@/components/ui/animated-number";
 import { formatRewardAmount } from "@/lib/creator-reward";
 import styles from "./creator-reward.module.css";
-import { RewardClaimAction } from "./creator-reward-account";
+import {
+  RewardClaimAction,
+  TestnetClaimAmounts,
+} from "./creator-reward-account";
 import { useCreatorReward } from "./creator-reward-provider";
+import type { TestnetRewardClaim } from "./use-testnet-reward-claim";
 
 export function RewardClaimDock({
   visible,
   onClaim,
   onAccess,
+  claim,
 }: {
   visible: boolean;
   onClaim: () => void;
   onAccess: (kind: "network" | "verify") => void;
+  claim: TestnetRewardClaim;
 }) {
   const { t: tr } = useLocale();
 
-  const { accountData } = useCreatorReward();
+  const { accountData, unit } = useCreatorReward();
   const animation = useOptionalAnimationPreferences();
   return (
     <div
@@ -38,18 +44,25 @@ export function RewardClaimDock({
         <div className={styles.claimDockBalance}>
           <span>{tr("Available to claim")}</span>
           <strong>
-            <AnimatedNumber
-              value={
-                accountData
-                  ? formatRewardAmount(accountData.currentClaimableRevenue)
-                  : "—"
-              }
-            />
+            {claim.mode === "testnet" ? (
+              <TestnetClaimAmounts claim={claim} />
+            ) : (
+              <>
+                <AnimatedNumber
+                  value={
+                    accountData
+                      ? formatRewardAmount(accountData.currentClaimableRevenue)
+                      : "—"
+                  }
+                />
 
-            <small>xRWA</small>
+                <small>{tr(unit)}</small>
+              </>
+            )}
           </strong>
         </div>
         <RewardClaimAction
+          claim={claim}
           className={styles.claimDockAction}
           onAccess={onAccess}
           onClaim={onClaim}

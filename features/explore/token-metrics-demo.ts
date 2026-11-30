@@ -1,10 +1,13 @@
 import { BNB_TOKEN_FIXTURES } from "../../constants/bnb-token-fixtures.ts";
 import type { Token } from "../../constants/types.ts";
 import { getTokenChain, tokenChainKey } from "../../lib/token-chains.ts";
+import { observedTestnetPriceHigh } from "../../lib/token-testnet-data.ts";
 
 export type TokenDemoMetrics = Readonly<{
   /** Illustrative all-time high market cap in USD, never a per-token price. */
   athMarketCap?: number;
+  observedHighPriceUsd?: number;
+  observedHighAt?: number;
   /** Static illustrative launch age for fixtures; actual elapsed age for local launches. */
   ageSeconds?: number;
   transactions?: number;
@@ -65,11 +68,32 @@ const unavailable: TokenDemoMetrics = Object.freeze({});
 
 /** Approved chain-specific fixtures have illustrative trading metrics. */
 export function tokenDemoMetrics(
-  token: Pick<Token, "id" | "chain" | "createdAt" | "marketPreview">,
+  token: Pick<
+    Token,
+    "id" | "chain" | "createdAt" | "marketPreview" | "testnet"
+  >,
   now = Date.now(),
 ): TokenDemoMetrics {
   const chain = getTokenChain(token);
   if (!chain) return unavailable;
+  if (token.testnet) {
+    const created = token.createdAt ? Date.parse(token.createdAt) : NaN;
+    const high = observedTestnetPriceHigh(
+      token.testnet.history?.status === "ready"
+        ? token.testnet.history.data
+        : undefined,
+      now,
+    );
+    return {
+      observedHighPriceUsd: high?.priceUsd,
+      observedHighAt: high?.createdAt,
+      ageSeconds:
+        Number.isFinite(created) && created <= now
+          ? Math.floor((now - created) / 1000)
+          : undefined,
+      volume24h: token.testnet.volume24hUsd,
+    };
+  }
   if (
     !token.id.startsWith("demo-launch-") &&
     token.marketPreview !== undefined
