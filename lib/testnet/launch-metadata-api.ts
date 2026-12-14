@@ -274,7 +274,7 @@ async function saveProtectedMetadata({
               description,
             }),
           }),
-          signal: budget(8_000),
+          signal: budget(20_000),
         },
       );
     } catch {

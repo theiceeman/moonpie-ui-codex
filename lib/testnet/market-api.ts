@@ -238,8 +238,11 @@ export function parseIndexedMarketRecord(
   const indexed = object(row.indexed);
   indexStatus(indexed.status);
   const throughBlock = blockHeight(indexed.throughBlock);
-  if (throughBlock && BigInt(throughBlock) < BigInt(launchBlock))
-    throw Error("The indexed market watermark precedes launch.");
+  // A launch can be saved before the indexer bookmark reaches its block.
+  const blockNumber =
+    throughBlock && BigInt(throughBlock) >= BigInt(launchBlock)
+      ? throughBlock
+      : launchBlock;
   const target = amount(row.curveTargetUsd);
   const funding = amount(row.curveFundingUsd);
   const circulatingCap = amount(row.marketCapUsd);
@@ -285,7 +288,7 @@ export function parseIndexedMarketRecord(
     creatorName: text(row.creatorName, 100) || undefined,
     creatorImage: httpsImage(row.creatorImage) || undefined,
     createdAt: new Date(created).toISOString(),
-    blockNumber: throughBlock ?? launchBlock,
+    blockNumber,
     priceUsd: amount(row.priceUsd),
     marketCap: circulatingCap ?? null,
     valuationUsd: fdv ?? circulatingCap,

@@ -33,7 +33,6 @@ import {
   approveTestnetLaunch,
   executeTestnetLaunch,
   inspectTestnetLaunchSubmission,
-  isTestnetLaunchCalldataSuffix,
   quoteTestnetLaunch,
   type TestnetLaunchDeployment,
   TestnetLaunchError,
@@ -488,6 +487,7 @@ function TestnetLaunchReviewBody({
       saveHint({});
       let bearer: string | undefined;
       let knownStatus: ArtworkIntentStatus | undefined;
+      let metadataSaveStarted = false;
       const launchOptions = options(key, serial);
       try {
         const result = await executeTestnetLaunch(freshReview, {
@@ -577,19 +577,27 @@ function TestnetLaunchReviewBody({
           },
         });
         if (!isCurrent()) return;
-        if (result.deployment) {
-          setDeployment(result.deployment);
-          setMetadataQueued(true);
-          void onComplete().catch(() => {});
-        }
         if (result.status === "reverted" && result.submission) {
           allowAfterRevert(hint, hintKey, result.submission);
+          return;
+        }
+        if (result.deployment && result.submission) {
+          metadataSaveStarted = true;
+          setDeployment(result.deployment);
+          await persistConfirmedLaunch(
+            result.deployment,
+            result.submission,
+            hint.logoUrl,
+            serial,
+            key,
+            wallet.provider,
+          );
           return;
         }
         if (knownStatus?.status === "applied") showArtworkStatus(knownStatus);
         else await checkArtwork(hint, isCurrent, result.status === "confirmed");
       } catch (error) {
-        if (knownStatus) {
+        if (knownStatus && !metadataSaveStarted) {
           if (
             knownStatus.status === "submitted" ||
             knownStatus.status === "applied"
@@ -775,6 +783,26 @@ function TestnetLaunchReviewBody({
       "success",
     );
   }
+
+  async function persistConfirmedLaunch(
+    value: TestnetLaunchDeployment,
+    record: TestnetLaunchSubmission,
+    knownLogo: string | undefined,
+    serial: number,
+    key: string | undefined,
+    provider: typeof wallet.provider,
+  ) {
+    let url = knownLogo || hostedImage || artwork?.logoUrl;
+    if (!url) {
+      setPhase("uploading");
+      url = await uploadTestnetTokenImage(details.image, {
+        isCurrent: () => current(key, provider, serial),
+      });
+      setHostedImage(url);
+    }
+    await saveMetadata(value, record, url, false);
+  }
+
   async function action() {
     if (busyRef.current) return;
     if (!wallet.provider || !wallet.address || !intentKey) return;
@@ -849,31 +877,24 @@ function TestnetLaunchReviewBody({
           }
           if (verified.deployment) {
             setDeployment(verified.deployment);
-            setMetadataQueued(true);
-            void onComplete().catch(() => {});
+            await persistConfirmedLaunch(
+              verified.deployment,
+              submission,
+              savedArtwork.logoUrl,
+              serial,
+              key,
+              provider,
+            );
+            return;
           }
-          await checkArtwork(
-            savedArtwork,
-            isCurrent,
-            Boolean(verified.deployment),
-          );
+          await checkArtwork(savedArtwork, isCurrent, false);
           return;
         }
         await checkArtwork(savedArtwork, isCurrent, Boolean(deployment));
         return;
       }
-      const submittedWithArtwork =
-        submission?.action === "create" &&
-        isTestnetLaunchCalldataSuffix(submission.data.slice(-72));
-      if (deployment && submittedWithArtwork) {
-        setPhase("checking");
-        setError(
-          "Your artwork was saved before launch. Check Explore for your token once indexing finishes.",
-        );
-        return;
-      }
       if (deployment && submission?.action === "create") {
-        let url = hostedImage;
+        let url = hostedImage || artwork?.logoUrl;
         if (!url) {
           setPhase("uploading");
           url = await uploadTestnetTokenImage(details.image, {
@@ -915,19 +936,11 @@ function TestnetLaunchReviewBody({
           assets?.refresh();
           retain({
             submission,
-            logoUrl: hostedImage,
+            logoUrl: hostedImage || artwork?.logoUrl,
             metadataAttempted,
             metadataQueued,
             tokenAddress: inspected.deployment.tokenAddress,
           });
-          if (submittedWithArtwork) {
-            setPhase("checking");
-            setError(
-              "Your artwork was saved before launch. Check Explore for your token once indexing finishes.",
-            );
-            markets.refresh();
-            return;
-          }
           if (!auth?.authenticated) {
             setPhase("checking");
             return;
@@ -935,7 +948,8 @@ function TestnetLaunchReviewBody({
           await saveMetadata(
             inspected.deployment,
             submission,
-            hostedImage ??
+            hostedImage ||
+              artwork?.logoUrl ||
               (await uploadTestnetTokenImage(details.image, {
                 isCurrent: () => current(key, provider, serial),
               })),

@@ -169,13 +169,12 @@ test("protected indexed rows require the configured factory and original payment
   }
 });
 
-test("catalogue rejects wrong chain, ERC20 identity and future launch watermark without fallback", async () => {
+test("catalogue rejects wrong chain and ERC20 identity without fallback", async () => {
   const rows = [
     indexedRow("assetchain"),
     indexedRow("bnb", { tokenAddress: undefined }),
     indexedRow("bnb", { tokenAddress: exchange }),
     indexedRow("bnb", { factory: other }),
-    indexedRow("bnb", { indexed: { status: "ready", throughBlock: 1 } }),
   ];
   for (const row of rows) {
     const { calls, fetcher } = mockCatalogue({ rows: [row] });
@@ -185,6 +184,33 @@ test("catalogue rejects wrong chain, ERC20 identity and future launch watermark 
     );
     assert.equal(calls.length, 1);
   }
+});
+
+test("a launch ahead of the indexer bookmark stays on the explore page", async () => {
+  const row = indexedRow("bnb", {
+    priceUsd: null,
+    marketCapUsd: null,
+    fdvUsd: null,
+    sparkline: [],
+    indexed: {
+      status: "syncing",
+      throughBlock: 1,
+      volume24hUsd: null,
+      transactionCount: null,
+    },
+  });
+  const { fetcher } = mockCatalogue({
+    rows: [row],
+    indexStatus: "syncing",
+  });
+  const result = await readTestnetMarketPage("bnb", 1, undefined, fetcher);
+  assert.equal(result.records.length, 1);
+  assert.equal(result.omitted, 0);
+  assert.equal(result.records[0].name, "Indexed Token");
+  assert.equal(result.records[0].tokenAddress, token);
+  assert.equal(result.records[0].blockNumber, "4656");
+  assert.equal(result.records[0].priceUsd, undefined);
+  assert.equal(result.records[0].marketCap, null);
 });
 
 test("valid records survive other bad rows and duplicate rows are counted as omitted", async () => {
