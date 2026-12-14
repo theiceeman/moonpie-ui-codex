@@ -16,6 +16,7 @@ import {
 } from "react";
 import {
   Controller,
+  type FieldError,
   type FieldPath,
   get,
   useFormState,
@@ -487,8 +488,10 @@ function LaunchFormSession({
             : "—";
   const { errors } = useFormState({ control: form.control });
   const error = (name: FieldPath<LaunchFormInput>) => {
-    const message = get(errors, name)?.message;
-    return typeof message === "string" ? message : undefined;
+    const fieldError = get(errors, name) as FieldError | undefined;
+    return typeof fieldError?.message === "string"
+      ? fieldError.message
+      : undefined;
   };
   const changeInitialBuyUnit = (next: string | null) => {
     if (
